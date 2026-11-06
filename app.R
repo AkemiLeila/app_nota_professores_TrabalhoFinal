@@ -126,6 +126,79 @@ ui <- navbarPage(
   font-size: 11px;
   color: #6C8293;
 }
+    /* Compact layout */
+    body {
+      font-size: 14px;
+    }
+
+    /* Main titles */
+    h1 {
+      font-size: 30px !important;
+    }
+
+    h2 {
+      font-size: 23px !important;
+    }
+
+    h3 {
+      font-size: 19px !important;
+    }
+
+    h4 {
+      font-size: 17px !important;
+    }
+
+    /* Sidebar spacing */
+    .sidebar-box {
+      padding: 15px;
+    }
+
+    .form-group {
+      margin-bottom: 8px !important;
+    }
+
+    .control-label {
+      font-size: 13px;
+      margin-bottom: 3px;
+    }
+
+    .checkbox {
+      margin-top: 4px;
+      margin-bottom: 4px;
+    }
+
+    /* Input fields */
+    .form-control {
+      min-height: 32px;
+      padding: 4px 8px;
+      font-size: 13px;
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 5px 9px;
+      font-size: 13px;
+    }
+
+    /* Result cards */
+    .result-card {
+      padding: 16px;
+    }
+
+    .score {
+      font-size: 27px;
+    }
+
+    /* Evaluation period */
+    .eligibility-card {
+      padding: 16px;
+      margin-top: 10px;
+      margin-bottom: 15px;
+    }
+
+    .eligibility-status {
+      font-size: 22px;
+    }
   ")),
   
 ##### APRESENTAÇÃO #####
@@ -156,7 +229,6 @@ ui <- navbarPage(
     "Consulta",
     value = "consulta",
       fluidPage(
-      br(),
       h2(
         "Consulta de produção científica",
         class = "section-title"
@@ -164,7 +236,6 @@ ui <- navbarPage(
       p(
         "Informe seus dados para consultar sua classificação."
       ),
-      br(),
       fluidRow(
         
         # Barra lateral com opções
@@ -228,7 +299,7 @@ ui <- navbarPage(
               label = "Tem filho(a) com deficiência (PCD)?",
               value = FALSE
             ),
-            br(),
+           
            
            #aplicar
             actionButton(
@@ -269,7 +340,7 @@ ui <- navbarPage(
               )
             )
           ),
-          br(),
+        
           
           div(
             class = "eligibility-rule",
