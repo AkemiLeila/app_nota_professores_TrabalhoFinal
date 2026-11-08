@@ -1,4 +1,4 @@
-# Load required packages
+#Pacotes
 library(shiny)
 library(bslib)
 library(rvest)
@@ -7,201 +7,42 @@ library(dplyr)
 library(stringr)
 library(tibble)
 
-# Load Lattes processing functions
+# Carregamento dos arquivos do lattes
 source("funcoes_lattes.R")
 source("processar_zip.R")
-# Interface do usuário
-ui <- navbarPage(
+
+# Identidade Visual
+tema_app <- bs_theme(
+  version = 5,
+  bootswatch = "flatly",
+  
+  primary = "#20334D",
+  secondary = "#526780",
+  success = "#C39A52",
+  warning = "#C39A52",
+  
+  bg = "#FAF9F6",
+  fg = "#20334D"
+)
+
+
+####### Interface do usuário ####### 
+
+ui_principal <- navbarPage(
   
   title = "Classificação Acadêmica",
   id = "pagina",
+  theme = tema_app,
+ 
   
-  # Visual,cores
-  theme = bs_theme(
-    version = 5,
-    bootswatch = "flatly",
-    primary = "#183B56",
-    secondary = "#6C8293",
-    bg = "#F7F9FB",
-    fg = "#263746"
+  # Diagramação em CSS (arquivo auxliar)
+  header = tags$link(
+    rel = "stylesheet",
+    type = "text/css",
+    href = "estilo.css"
   ),
   
-  # Diagramação em CSS
-  header = tags$style(HTML("
-    .navbar {
-      padding: 12px 25px;
-    }
-    
-    .hero {
-      background-color: #183B56;
-      color: white;
-      padding: 65px 45px;
-      border-radius: 15px;
-      margin-top: 30px;
-      margin-bottom: 30px;
-    }
-    
-    .hero h1 {
-      font-size: 38px;
-      font-weight: bold;
-    }
-    
-    .hero p {
-      font-size: 17px;
-      color: #D6E5EF;
-    }
-    
-    .section-title {
-      color: #183B56;
-      font-weight: bold;
-      margin-bottom: 20px;
-    }
-    
-    .result-card {
-      background-color: white;
-      padding: 22px;
-      border-radius: 12px;
-      border: 1px solid #E1E8ED;
-      margin-bottom: 15px;
-    }
-    
-    .score {
-      font-size: 32px;
-      font-weight: bold;
-      color: #183B56;
-    }
-    
-    .sidebar-box {
-      background-color: white;
-      padding: 22px;
-      border-radius: 12px;
-      border: 1px solid #E1E8ED;
-    }
-    
-    .btn-primary {
-      background-color: #183B56;
-      border-color: #183B56;
-    }
-    
-    .eligibility-card {
-  background-color: white;
-  padding: 25px;
-  border-radius: 12px;
-  border: 1px solid #E1E8ED;
-  margin-top: 15px;
-  margin-bottom: 25px;
-}
-
-.eligibility-title {
-  color: #183B56;
-  font-weight: bold;
-  margin-bottom: 15px;
-}
-
-.eligibility-status {
-  font-size: 28px;
-  font-weight: bold;
-  margin-bottom: 10px;
-}
-
-.eligibility-rule {
-  background-color: #F7F9FB;
-  padding: 10px 15px;
-  border-radius: 8px;
-  margin-top: 10px;
-}
-
-.eligibility-rule h6 {
-  font-weight: bold;
-  color: #183B56;
-  margin-bottom: 5px;
-}
-
-.eligibility-rule p {
-  font-size: 13px;
-  margin-bottom: 5px;
-}
-
-.eligibility-rule small {
-  font-size: 11px;
-  color: #6C8293;
-}
-    /* Compact layout */
-    body {
-      font-size: 14px;
-    }
-
-    /* Main titles */
-    h1 {
-      font-size: 30px !important;
-    }
-
-    h2 {
-      font-size: 23px !important;
-    }
-
-    h3 {
-      font-size: 19px !important;
-    }
-
-    h4 {
-      font-size: 17px !important;
-    }
-
-    /* Sidebar spacing */
-    .sidebar-box {
-      padding: 15px;
-    }
-
-    .form-group {
-      margin-bottom: 8px !important;
-    }
-
-    .control-label {
-      font-size: 13px;
-      margin-bottom: 3px;
-    }
-
-    .checkbox {
-      margin-top: 4px;
-      margin-bottom: 4px;
-    }
-
-    /* Input fields */
-    .form-control {
-      min-height: 32px;
-      padding: 4px 8px;
-      font-size: 13px;
-    }
-
-    /* Buttons */
-    .btn {
-      padding: 5px 9px;
-      font-size: 13px;
-    }
-
-    /* Result cards */
-    .result-card {
-      padding: 16px;
-    }
-
-    .score {
-      font-size: 27px;
-    }
-
-    /* Evaluation period */
-    .eligibility-card {
-      padding: 16px;
-      margin-top: 10px;
-      margin-bottom: 15px;
-    }
-
-    .eligibility-status {
-      font-size: 22px;
-    }
-  ")),
-  
-##### APRESENTAÇÃO #####
+##### PAGINA DE APRESENTAÇÃO #####
 
   tabPanel(
     "Apresentação",
@@ -254,9 +95,6 @@ ui <- navbarPage(
               buttonLabel = "Selecionar arquivo"
             ),
             
-            helpText(
-              "Envie um arquivo ZIP contendo um único arquivo HTML do currículo Lattes."
-            ),
             
             textOutput("status_upload"),
             
@@ -264,7 +102,6 @@ ui <- navbarPage(
             actionButton(
               inputId = "ajuda_arquivo",
               label = tagList(
-                icon("circle-question"),
                 " Como obter meu arquivo?"
               ),
               class = "btn-outline-primary w-100"
@@ -311,63 +148,66 @@ ui <- navbarPage(
         ),
         
         # AREA CENTRAL CO RESULTADOS
+        # AREA CENTRAL COM OS RESULTADOS
         column(
           width = 9,
+          
           h4("Resultado da classificação"),
+          
+          # Cards das notas
           fluidRow(
+            
             column(
               width = 6,
+              
               div(
-                class = "result-card",
+                class = "metric-card",
+                
                 h5("Nota total geral"),
+                
                 div(
                   class = "score",
                   textOutput("nota_geral", inline = TRUE)
                 ),
+                
                 p("Pontuação Geral")
               )
             ),
+            
             column(
               width = 6,
+              
               div(
-                class = "result-card",
+                class = "metric-card",
+                
                 h5("Nota em Matemática"),
+                
                 div(
                   class = "score",
                   textOutput("nota_matematica", inline = TRUE)
                 ),
+                
                 p("Pontuação na Área de Matemática")
               )
             )
           ),
-        
           
+          # Card do período de avaliação
           div(
-            class = "eligibility-rule",
-            uiOutput("status_credenciamento"),
+            class = "period-card",
             
-            textOutput("periodo_resultado"),
+            h5("Período de avaliação"),
+            
+            div(
+              class = "period-value",
+              textOutput("periodo_resultado", inline = TRUE)
+            ),
             
             hr(),
-            h6("Critérios de Pontuação"),
             
-            p(
-              "Pontuação mínima de 1,25, considerando até
-    quatro artigos dos últimos quatro anos."
-            ),
-            
-            withMathJax(
-              helpText(
-                "$$\\sum_{i=1}^{4}p_i I(p_i \\geq 0,25) \\geq 1,25$$"
-              )
-            ),
-            
-            tags$small(
-              "São considerados apenas periódicos indexados no SJR
-    com pontuação igual ou superior a 0,25."
-            )
+            uiOutput("status_credenciamento")
           )
-          )
+        )
       )
     )
   ),
@@ -379,20 +219,6 @@ tabPanel(
   value = "artigos",
   
   fluidPage(
-    
-    br(),
-    
-    h2(
-      "Produção científica",
-      class = "section-title"
-    ),
-    
-    p(
-      "Consulte suas publicações e confira os critérios
-      de pontuação utilizados no credenciamento."
-    ),
-    
-    br(),
     
     # DESTAQUE DOS QUATRO MELHORES ARTIGOS
     
@@ -406,7 +232,7 @@ tabPanel(
       
       p(
         "Os quatro artigos com as maiores pontuações
-        na avaliação."
+        na sua avaliação foram:."
       ),
       
       tableOutput("tabela_top4")
@@ -433,13 +259,121 @@ tabPanel(
     )
     
   )
+),
+
+
 )
+
+# Main application container
+ui <- fluidPage(
+  theme = tema_app,
+  uiOutput("conteudo")
+  
 )
 
 #### LOGÍCA INTERNA ####
 
 server <- function(input, output, session) {
   
+  # Access password
+  senha_correta <- "Professor2026"
+  
+  # Control user authentication
+  autenticado <- reactiveVal(FALSE)
+  
+  # Display login screen or main application
+  output$conteudo <- renderUI({
+    
+    if (isTRUE(autenticado())) {
+      
+      return(ui_principal)
+      
+    }
+    
+    fluidPage(
+      
+      tags$div(
+        style = "
+      min-height: 90vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    ",
+        
+        tags$div(
+          style = "
+        width: 100%;
+        max-width: 360px;
+        padding: 28px;
+        background-color: white;
+        border: 1px solid #E1E8ED;
+        border-radius: 15px;
+        text-align: center;
+        box-shadow: 0 4px 15px rgba(24, 59, 86, 0.06);
+      ",
+          
+          icon(
+            "lock",
+            style = "
+          font-size: 30px;
+          color: #183B56;
+          margin-bottom: 10px;
+        "
+          ),
+          
+          tags$h2(
+            "Classificação Acadêmica",
+            style = "
+          color: #183B56;
+          font-size: 25px;
+          font-weight: 600;
+          margin-bottom: 8px;
+        "
+          ),
+          
+          tags$p(
+            "Acesso restrito aos professores.",
+            style = "
+          color: #6C8293;
+          font-size: 14px;
+          margin-bottom: 22px;
+        "
+          ),
+          
+          passwordInput(
+            inputId = "senha",
+            label = "Digite sua senha de acesso:",
+            placeholder = "Senha"
+          ),
+          
+          actionButton(
+            inputId = "entrar_sistema",
+            label = "Entrar",
+            class = "btn-primary w-100"
+          )
+        )
+      )
+    )
+  })
+  
+  # Check access password
+  observeEvent(input$entrar_sistema, {
+    
+    if (identical(input$senha, senha_correta)) {
+      
+      autenticado(TRUE)
+      
+    } else {
+      
+      showNotification(
+        "Senha incorreta. Tente novamente.",
+        type = "error"
+      )
+      
+    }
+    
+  })
   # Store uploaded publication data
   dados_publicacoes <- reactiveVal(NULL)
   
@@ -465,6 +399,8 @@ server <- function(input, output, session) {
   # ==========================================
   
   observeEvent(input$ajuda_arquivo, {
+  
+      req(autenticado())
     
     showModal(
       modalDialog(
@@ -482,9 +418,9 @@ server <- function(input, output, session) {
   # ==========================================
   # 3. PROCESS THE UPLOADED ZIP
   # ==========================================
-  
   observeEvent(input$consultar, {
     
+    req(autenticado())
     req(input$arquivo_lattes)
     
     consulta_realizada(FALSE)

@@ -1,0 +1,274 @@
+
+/* General layout */
+body {
+  background-color: #FAF9F6;
+  color: #20334D;
+  font-size: 14px;
+}
+
+/* Navigation bar */
+.navbar {
+  background-color: #20334D !important;
+  border-color: #20334D !important;
+  padding: 10px 25px;
+}
+
+.navbar .navbar-brand,
+.navbar .nav-link {
+  color: #FAF9F6 !important;
+}
+
+.navbar .nav-link:hover,
+.navbar .nav-link.active {
+  color: #C39A52 !important;
+}
+
+/* Main titles */
+h1 {
+  font-size: 30px !important;
+}
+
+h2 {
+  font-size: 23px !important;
+}
+
+h3 {
+  font-size: 19px !important;
+}
+
+h4 {
+  font-size: 17px !important;
+}
+
+.section-title {
+  color: #20334D;
+  font-weight: bold;
+  margin-bottom: 20px;
+}
+
+/* Presentation section */
+.hero {
+  background-color: #20334D;
+  color: #FAF9F6;
+  padding: 65px 45px;
+  border-radius: 15px;
+  margin-top: 30px;
+  margin-bottom: 30px;
+}
+
+.hero h1 {
+  font-size: 38px;
+  font-weight: bold;
+}
+
+.hero p {
+  font-size: 17px;
+  color: #F3EFE6;
+}
+
+/* Cards */
+.result-card,
+.sidebar-box,
+.eligibility-card {
+  background-color: #FFFFFF;
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid #F3EFE6;
+  margin-bottom: 15px;
+}
+
+/* Scores */
+.score {
+  font-size: 27px;
+  font-weight: bold;
+  color: #20334D;
+}
+
+/* Buttons */
+.btn-primary {
+  background-color: #20334D !important;
+  border-color: #20334D !important;
+  color: #FAF9F6 !important;
+}
+
+.btn-primary:hover {
+  background-color: #526780 !important;
+  border-color: #526780 !important;
+}
+
+.btn-outline-primary {
+  color: #20334D !important;
+  border-color: #526780 !important;
+}
+
+.btn-outline-primary:hover {
+  background-color: #F3EFE6 !important;
+}
+
+/* Form fields */
+.form-group {
+  margin-bottom: 8px !important;
+}
+
+.control-label {
+  font-size: 13px;
+}
+
+.form-control {
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+/* Checkboxes */
+.checkbox {
+  margin-top: 4px;
+  margin-bottom: 4px;
+}
+
+/* Evaluation criteria */
+.eligibility-rule {
+  background-color: #F3EFE6;
+  padding: 12px 15px;
+  border-radius: 8px;
+  margin-top: 10px;
+}
+
+.eligibility-rule h6 {
+  font-weight: bold;
+  color: #20334D;
+  margin-bottom: 5px;
+}
+
+.eligibility-rule p {
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+
+.eligibility-rule small {
+  font-size: 11px;
+  color: #526780;
+}
+
+/* Tables */
+.table {
+  color: #20334D;
+}
+
+.table thead th {
+  background-color: #F3EFE6;
+  color: #20334D;
+}
+
+.table-striped > tbody > tr:nth-of-type(odd) > * {
+  background-color: #FAF9F6;
+}
+
+/* Brand identity */
+:root {
+  --cor-principal: #20334D;
+  --cor-secundaria: #526780;
+  --cor-destaque: #C39A52;
+  --cor-bege: #F3EFE6;
+  --cor-fundo: #FAF9F6;
+}
+
+/* Page background */
+body {
+  background-color: var(--cor-fundo) !important;
+  color: var(--cor-principal);
+}
+
+/* Navigation */
+.navbar {
+  background-color: var(--cor-principal) !important;
+}
+
+.navbar .navbar-brand,
+.navbar .nav-link {
+  color: var(--cor-fundo) !important;
+}
+
+.navbar .nav-link.active,
+.navbar .nav-link:hover {
+  color: var(--cor-destaque) !important;
+}
+
+/* Buttons */
+.btn-primary {
+  background-color: var(--cor-principal) !important;
+  border-color: var(--cor-principal) !important;
+}
+
+.btn-primary:hover {
+  background-color: var(--cor-secundaria) !important;
+  border-color: var(--cor-secundaria) !important;
+}
+
+/* Secondary highlights */
+.eligibility-rule,
+.table thead th {
+  background-color: var(--cor-bege) !important;
+}
+
+/* Highlight details */
+.score {
+  color: var(--cor-principal);
+}
+
+.section-title {
+  color: var(--cor-principal);
+}
+
+/* Cards for academic scores */
+.metric-card {
+  background-color: #FFFFFF;
+  border: 1px solid #F3EFE6;
+  border-left: 5px solid #C39A52;
+  border-radius: 12px;
+  padding: 22px;
+  min-height: 150px;
+  margin-bottom: 18px;
+  box-shadow: 0 3px 10px rgba(32, 51, 77, 0.05);
+}
+
+.metric-card h5 {
+  color: #526780;
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 15px;
+}
+
+.metric-card p {
+  color: #526780;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+/* Evaluation period card */
+.period-card {
+  background-color: #F3EFE6;
+  border: 1px solid #E5DDCF;
+  border-radius: 12px;
+  padding: 22px;
+  margin-top: 5px;
+  margin-bottom: 18px;
+}
+
+.period-card h5 {
+  color: #20334D;
+  font-size: 17px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.period-value {
+  color: #20334D;
+  font-size: 22px;
+  font-weight: bold;
+}
+
+.period-card hr {
+  border-color: #D8CDBB;
+  opacity: 0.8;
+}
