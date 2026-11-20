@@ -26,6 +26,19 @@ sjr_matematica <- read_excel(
   "dados/Mathematics_area.xlsx"
 )
 
+# Separate multiple ISSNs into individual rows
+sjr_matematica_issn <- sjr_matematica |>
+  tidyr::separate_rows(Issn, sep = ",") |>
+  mutate(Issn = trimws(Issn))
+
+# Save the Mathematics table in SQLite
+DBI::dbWriteTable(
+  con,
+  "sjr_matematica_issn",
+  sjr_matematica_issn,
+  overwrite = TRUE,
+  row.names = FALSE
+)
 
 # Renomeando colunas
 sjr_geral <- sjr_geral |>
@@ -170,8 +183,8 @@ ui_principal <- navbarPage(
             #acrescimo no tempo de avaliação
             h4("Informações complementares"),
             checkboxInput(
-              inputId = "maternidade",
-              label = "Teve licença-maternidade?",
+              inputId = "licenca_parental",
+              label = "Teve licença-maternidade ou paternidade?",
               value = FALSE
             ),
             checkboxInput(
@@ -241,7 +254,68 @@ ui_principal <- navbarPage(
               div(class = "period-value", textOutput("periodo_resultado", inline = TRUE)),
               hr(),
               uiOutput("status_credenciamento")
+          ),
+          
+          
+          
+          # Publication summary
+          div(
+            class = "result-card",
+            
+            h4("Resumo da produção científica"),
+            
+            p("Quantidade de artigos identificados e avaliados no currículo."),
+            
+            fluidRow(
+              
+              column(
+                width = 3,
+                div(
+                  class = "metric-card",
+                  h5("Artigos extraídos"),
+                  div(class = "score",
+                      textOutput("total_extraidos", inline = TRUE)),
+                  p("Total identificado no Lattes")
+                )
+              ),
+              
+              column(
+                width = 3,
+                div(
+                  class = "metric-card",
+                  h5("Dentro do período"),
+                  div(class = "score",
+                      textOutput("total_periodo", inline = TRUE)),
+                  p("Artigos considerados")
+                )
+              ),
+              
+              column(
+                width = 3,
+                div(
+                  class = "metric-card",
+                  h5("Localizados"),
+                  div(class = "score",
+                      textOutput("total_localizados", inline = TRUE)),
+                  p("Encontrados na base geral")
+                )
+              ),
+              
+              column(
+                width = 3,
+                div(
+                  class = "metric-card",
+                  h5("Não localizados"),
+                  div(class = "score",
+                      textOutput("total_nao_localizados", inline = TRUE)),
+                  p("Sem correspondência na base")
+                )
+              )
+              
+            )
           )
+          
+          
         )
       )
     )
@@ -258,7 +332,7 @@ ui_principal <- navbarPage(
            div(class = "result-card",
            h4("Artigos em destaque",
            class = "section-title"),
-           p("Os quatro artigos com as maiores pontuações na sua avaliação foram:."),
+           p("Até quatro artigos com as maiores pontuações na sua avaliação foram:."),
            tableOutput("tabela_top4")),
            br(),
     
@@ -359,7 +433,8 @@ server <- function(input, output, session) {
   # Controla o final da consulta (reatividade começa no FALSE)
   consulta_realizada <- reactiveVal(FALSE)
   
-  
+  #Reatividade para publicação da nota
+  resultado_avaliacao <- reactiveVal(NULL)
   
  
   # NAVEGAÇÃO ENTRE AS ABAS
@@ -393,23 +468,23 @@ server <- function(input, output, session) {
   #Processamento do arquivo .zip
   
   observeEvent(input$consultar, { #começa no botão "consultar"
-    #verificações
+    #verificações iniciais
     req(autenticado())
     req(input$arquivo_lattes)
+    
     #Limparesultados anteriores
     consulta_realizada(FALSE)
     dados_publicacoes(NULL)
+    resultado_avaliacao(NULL)
     
-    tryCatch({ #garante que se o arquivo não for compatível ele retornara Error
-      resultado <- processar_zip( #processo o arquivo em um caminho temporário
+    tryCatch({ 
+      
+      #extrai publicações do lattes
+      resultado <- processar_zip( 
         input$arquivo_lattes$datapath
       )
       
-      # checagem
-      print(names(resultado))
-      print(head(resultado))
-      str(resultado)
-      
+     #prepara dados das publicações
       artigos_lattes <- resultado |>
         mutate(
           across(
@@ -417,8 +492,23 @@ server <- function(input, output, session) {
             ~ trimws(as.character(.x))
           )
         )
+      
+      
+      # Check the structure of the SJR tables
+      print(DBI::dbGetQuery(
+        con,
+        "PRAGMA table_info(sjr_geral_issn)"
+      ))
+      
+      print(DBI::dbGetQuery(
+        con,
+        "PRAGMA table_info(sjr_matematica_issn)"
+      ))
       dados_publicacoes(artigos_lattes)
       consulta_realizada(TRUE)
+      
+      
+      #cria uma tabela temporaria SQL
       DBI::dbWriteTable(
         con,
         "artigos_lattes",
@@ -428,8 +518,7 @@ server <- function(input, output, session) {
         row.names = FALSE
       )
       
-      
-      
+      #checa os numeros das publicações
       print(
         DBI::dbGetQuery(
           con,
@@ -440,12 +529,167 @@ server <- function(input, output, session) {
         )
       )
       
+      #coombina com os dados da tabela de notas gerais
+      resultado_sjr <- DBI::dbGetQuery(
+        con,
+        "
+  SELECT
+    a.autores,
+    a.titulo,
+    a.periodico,
+    a.ano,
+    a.issn,
+
+    -- General SJR: ISSN first, title as fallback
+    COALESCE(
+      (
+        SELECT MAX(g.sjr_geral)
+        FROM sjr_geral_issn AS g
+        WHERE TRIM(g.Issn) = TRIM(a.issn)
+      ),
+      (
+        SELECT MAX(g.sjr_geral)
+        FROM sjr_geral_issn AS g
+        WHERE UPPER(TRIM(g.Title)) = UPPER(TRIM(a.periodico))
+      )
+    ) AS sjr_geral,
+
+    -- Mathematics SJR: ISSN first, title as fallback
+    COALESCE(
+      (
+        SELECT MAX(m.SJR_geral)
+        FROM sjr_matematica_issn AS m
+        WHERE TRIM(m.Issn) = TRIM(a.issn)
+      ),
+      (
+        SELECT MAX(m.SJR_geral)
+        FROM sjr_matematica_issn AS m
+        WHERE UPPER(TRIM(m.Title)) = UPPER(TRIM(a.periodico))
+      )
+    ) AS sjr_matematica
+
+  FROM artigos_lattes AS a
+  "
+      )
       
-      # Teste do filtro temporal
-      print(publicacoes_periodo())
+      print(resultado_sjr)
       
-      # Quantidade de artigos selecionados
-      print(nrow(publicacoes_periodo()))
+      # Calculate the sum of the four highest SJR scores
+      calcular_soma_top4 <- function(dados, coluna) {
+        
+        notas <- dados[[coluna]]
+        
+        notas_validas <- notas[
+          !is.na(notas) & notas >= 0.25
+        ]
+        
+        notas_ordenadas <- sort(
+          notas_validas,
+          decreasing = TRUE
+        )
+        
+        sum(head(notas_ordenadas, 4))
+      }
+      
+      # Calculate general and Mathematics scores
+      nota_geral_calculada <- calcular_soma_top4(
+        resultado_sjr,
+        "sjr_geral"
+      )
+      
+      nota_matematica_calculada <- calcular_soma_top4(
+        resultado_sjr,
+        "sjr_matematica"
+      )
+      
+      # Check credentialing eligibility
+      credenciamento_apto <- nota_geral_calculada > 1.25
+      
+      #Calcula os resumos
+      total_extraidos <- nrow(artigos_lattes)
+      total_periodo <- nrow(resultado_sjr)
+      total_localizados <- sum(
+        !is.na(resultado_sjr$sjr_geral)
+      )
+      total_nao_localizados <- sum(
+        is.na(resultado_sjr$sjr_geral)
+      )
+      
+      # Store the evaluation results
+      resultado_avaliacao(
+        list(
+          artigos = resultado_sjr,
+          nota_geral = nota_geral_calculada,
+          nota_matematica = nota_matematica_calculada,
+          apto = credenciamento_apto,
+          
+          total_extraidos = total_extraidos,
+          total_periodo = total_periodo,
+          total_localizados = total_localizados,
+          total_nao_localizados = total_nao_localizados
+        )
+      )
+      
+      # Display results in the Console
+      print(nota_geral_calculada)
+      print(nota_matematica_calculada)
+      print(credenciamento_apto)
+      
+      
+      
+      
+      # Check whether the ISSNs exist in the SJR table
+      teste_issn <- DBI::dbGetQuery(
+        con,
+        "
+  SELECT *
+  FROM sjr_geral_issn
+  WHERE Issn IN (
+    '19845146',
+    '16790731',
+    '15372707',
+    '1099131X',
+    '24523062'
+  )
+  "
+      )
+      
+      print(teste_issn)
+      
+      
+      # Search for Journal of Forecasting by title
+      teste_titulo <- DBI::dbGetQuery(
+        con,
+        "
+  SELECT
+    Title,
+    Issn,
+    sjr_geral
+  FROM sjr_geral_issn
+  WHERE UPPER(Title) LIKE '%JOURNAL OF FORECASTING%'
+  "
+      )
+      
+      print(teste_titulo)
+      
+      
+      # Search for Brazilian Finance Review by title
+      teste_revista <- DBI::dbGetQuery(
+        con,
+        "
+  SELECT
+    Title,
+    Issn,
+    sjr_geral
+  FROM sjr_geral_issn
+  WHERE
+    UPPER(Title) LIKE '%BRAZILIAN FINANCE%'
+    OR UPPER(Title) LIKE '%REVISTA BRASILEIRA DE FINANCAS%'
+  "
+      )
+      
+      print(teste_revista)
+     
       
       # Quantidade de artigos por ano
       print(
@@ -473,43 +717,66 @@ server <- function(input, output, session) {
   # CALCULO DO PERIODO DE AVALIAÇÃO
   
   periodo_avaliacao <- reactive({
+    
     anos <- 4
-    if (isTRUE(input$maternidade)) {
+    
+    if (isTRUE(input$licenca_parental)) {
       anos <- anos + 2
     }
+    
     if (isTRUE(input$pcd)) {
       anos <- anos + 2
     }
+    
     if (isTRUE(input$medica)) {
+      
       meses <- input$tempo_saude_meses
+      
       req(!is.null(meses), meses >= 0)
+      
       anos <- anos + meses / 12
     }
     
     anos
-    
   })
   
   #Filtro para periodo de avaliação
   publicacoes_periodo <- reactive({
     
-    req(consulta_realizada()) #garante consulta
-    artigos <- dados_publicacoes()
-    req(!is.null(artigos))
-    ano_referencia <-  as.integer(format(Sys.Date(), "%Y")) #usa data atual
-    anos <- periodo_avaliacao() #função para avaliação do periodo em anos
-    anos_calendario <- ceiling(anos) #arredonda pra cima o resultado
-    ano_inicial <- ano_referencia - anos_calendario
-    #filtro
-    artigos_filtrados <- artigos %>%  
-                           filter(
-                             !is.na(ano),
-                             ano >= ano_inicial,
-                             ano < ano_referencia) %>% 
-                              arrange(desc(ano))
+    req(consulta_realizada())
     
-                         return(artigos_filtrados)
-                           
+    artigos <- dados_publicacoes()
+    
+    req(!is.null(artigos))
+    
+    # Get the current reference date
+    data_referencia <- Sys.Date()
+    
+    # Calculate the total evaluation period in months
+    total_meses <- round(periodo_avaliacao() * 12)
+    
+    intervalo <- lubridate::period(months = -total_meses)
+    
+    data_inicial <- lubridate::add_with_rollback(
+      data_referencia,
+      intervalo
+    )
+    
+    # Extract calendar years
+    ano_referencia <- as.integer(format(data_referencia, "%Y"))
+    ano_inicial <- as.integer(format(data_inicial, "%Y"))
+    
+    # Filter publications
+    artigos_filtrados <- artigos %>%
+      filter(
+        !is.na(ano),
+        ano >= ano_inicial,
+        ano < ano_referencia
+      ) %>%
+      arrange(desc(ano))
+    
+    return(artigos_filtrados)
+    
   })
   
   
@@ -528,26 +795,98 @@ server <- function(input, output, session) {
   
   
   # NOTA GERAL
+  output$nota_geral <- renderText({
+    
+    req(resultado_avaliacao())
+    
+    format(
+      resultado_avaliacao()$nota_geral,
+      nsmall = 4,
+      decimal.mark = ","
+    )
+  })
   
-  output$nota_geral <- renderText({req(consulta_realizada())
-                                  "Aguardando cálculo"})
   
-  # NOTA MATEMATICA
+  # nota matematica
+  output$nota_matematica <- renderText({
+    
+    req(resultado_avaliacao())
+    
+    format(
+      resultado_avaliacao()$nota_matematica,
+      nsmall = 4,
+      decimal.mark = ","
+    )
+  })
   
-  output$nota_matematica <- renderText({req(consulta_realizada())
-                                       "Aguardando cálculo"})
+  # Publication summary outputs
   
+  output$total_extraidos <- renderText({
+    req(resultado_avaliacao())
+    
+    resultado_avaliacao()$total_extraidos
+  })
+  
+  output$total_periodo <- renderText({
+    req(resultado_avaliacao())
+    
+    resultado_avaliacao()$total_periodo
+  })
+  
+  output$total_localizados <- renderText({
+    req(resultado_avaliacao())
+    
+    resultado_avaliacao()$total_localizados
+  })
+  
+  output$total_nao_localizados <- renderText({
+    req(resultado_avaliacao())
+    
+    resultado_avaliacao()$total_nao_localizados
+  })
   
   
   #STATUS DO CREDENDIAMENTO
   
   output$status_credenciamento <- renderUI({
-    req(consulta_realizada())
-    div(class = "eligibility-status",
-        style = "font-size: 16px; color: #6C8293;",
-        icon("clock"),
-        " Publicações extraídas. Pontuação ainda não calculada.")
-    })
+    
+    req(resultado_avaliacao())
+    
+    if (resultado_avaliacao()$apto) {
+      
+      div(
+        class = "eligibility-status",
+        style = "font-size: 16px; color: #198754;",
+        icon("check-circle"),
+        paste(
+          "Apto ao credenciamento.",
+          "Nota geral:",
+          format(
+            resultado_avaliacao()$nota_geral,
+            nsmall = 4,
+            decimal.mark = ","
+          )
+        )
+      )
+      
+    } else {
+      
+      div(
+        class = "eligibility-status",
+        style = "font-size: 16px; color: #B45309;",
+        icon("alert-circle"),
+        paste(
+          "Não apto ao credenciamento.",
+          "Nota geral:",
+          format(
+            resultado_avaliacao()$nota_geral,
+            nsmall = 4,
+            decimal.mark = ","
+          )
+        )
+      )
+    }
+  })
   
   
   
@@ -571,12 +910,22 @@ server <- function(input, output, session) {
   
   output$tabela_top4 <- renderTable({
     
-    req(consulta_realizada())
+    req(resultado_avaliacao())
     
-    dados_publicacoes() |>
-      arrange(desc(ano)) |>
+    resultado_avaliacao()$artigos |>
+      filter(
+        !is.na(sjr_geral),
+        sjr_geral >= 0.25
+      ) |>
+      arrange(desc(sjr_geral)) |>
       slice_head(n = 4) |>
-      select(autores, titulo, periodico, ano)
+      select(
+        autores,
+        titulo,
+        periodico,
+        ano,
+        sjr_geral
+      )
     
   }, striped = TRUE, bordered = FALSE, hover = TRUE)
   
@@ -584,27 +933,33 @@ server <- function(input, output, session) {
   
   # LISTA COMPLETA DE PUBLICAÇÕES POR ORDEM DECRESCENTE DE NOTAS
   
+  # Display all publications within the evaluation period
   output$tabela_artigos <- renderTable({
     
-    req(consulta_realizada())
+    req(resultado_avaliacao())
     
-    dados_publicacoes() |>
-      arrange(desc(ano)) |>
+    resultado_avaliacao()$artigos |>
+      mutate(
+        situacao = if_else(
+          is.na(sjr_geral),
+          "Não localizado na base geral",
+          "Localizado na base geral"
+        )
+      ) |>
+      arrange(desc(sjr_geral), desc(ano)) |>
       select(
         autores,
         titulo,
         periodico,
-        volume,
-        pagina,
         ano,
-        doi,
-        issn
+        issn,
+        sjr_geral,
+        sjr_matematica,
+        situacao
       )
     
   }, striped = TRUE, bordered = FALSE, hover = TRUE)
-  
+
 }
-
-
 # Roda o APP
 shinyApp(ui = ui, server = server)
