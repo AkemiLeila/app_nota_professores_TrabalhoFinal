@@ -1,0 +1,10 @@
+name: app_notas_professores
+title:
+username: akemileila
+account: akemileila
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 18392889
+bundleId: 12795703
+url: https://akemileila.shinyapps.io/app_notas_professores/
+version: 1
