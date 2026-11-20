@@ -73,8 +73,8 @@ if (!dbExistsTable(con, "sjr_geral")) {
 if (!dbExistsTable(con, "sjr_matematica")) {
   dbWriteTable(con,
                "sjr_matematica",
-                sjr_matematica,
-                row.names = FALSE
+               sjr_matematica,
+               row.names = FALSE
   )
   
 }
@@ -110,17 +110,59 @@ ui_principal <- navbarPage(
   title = "Classificação Acadêmica",
   id = "pagina",
   theme = tema_app,
- 
+  
   
   # Diagramação em CSS (arquivo auxliar)
-  header = tags$link(
-    rel = "stylesheet",
-    type = "text/css",
-    href = "estilo.css"
+  header = tagList(
+    tags$link(
+      rel = "stylesheet",
+      type = "text/css",
+      href = "estilo.css"
+    ),
+    tags$style(HTML("
+      /* Compact layout for the four publication-summary cards */
+      .summary-section {
+        padding: 14px 16px !important;
+        margin-top: 12px !important;
+        margin-bottom: 10px !important;
+      }
+      .summary-section h4 {
+        font-size: 18px;
+        margin-bottom: 6px;
+      }
+      .summary-section > p {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .summary-metric-card {
+        padding: 12px 14px !important;
+        margin-bottom: 8px !important;
+        min-height: 112px;
+      }
+      .summary-metric-card h5 {
+        font-size: 14px !important;
+        margin-bottom: 5px !important;
+      }
+      .summary-metric-card .score {
+        font-size: 25px !important;
+        line-height: 1.15;
+        margin-bottom: 4px !important;
+      }
+      .summary-metric-card p {
+        font-size: 11px !important;
+        line-height: 1.25;
+        margin-bottom: 0 !important;
+      }
+      @media (max-width: 767px) {
+        .summary-metric-card {
+          min-height: 100px;
+        }
+      }
+    "))
   ),
   
-##### PAGINA DE APRESENTAÇÃO #####
-
+  ##### PAGINA DE APRESENTAÇÃO #####
+  
   tabPanel(
     "Apresentação",
     value = "inicio",
@@ -128,227 +170,225 @@ ui_principal <- navbarPage(
     fluidPage(
       
       div(class = "hero",
-        h1("Dados para Credenciamento"),
-        p("Consulta de artigos com as maiores notas nos últimos quatro anos"),
-        br(),
-        actionButton(
-          inputId = "entrar",
-          label = "Acessar plataforma",
-          class = "btn-light btn-lg"
-        )
+          h1("Dados para Credenciamento"),
+          p("Consulta de artigos com as maiores notas nos últimos quatro anos"),
+          br(),
+          actionButton(
+            inputId = "entrar",
+            label = "Acessar plataforma",
+            class = "btn-light btn-lg"
+          )
       )
     )
   ),
   
-#####  CONSULTA #####
-
+  #####  CONSULTA #####
+  
   tabPanel( "Consulta",
-           value = "consulta",
-           fluidPage(
-            h2("Consulta de produção científica",
-            class = "section-title"),
-            p("Informe seus dados para consultar sua classificação."),
-        
-      fluidRow(
-        
-        # Barra lateral com opções
-        column(
-          width = 3,
-          div(
-            class = "sidebar-box",
-            h4("Identificação"),
-            
-            # Receb arquivo .zip com o lattes
-            fileInput(
-              inputId = "arquivo_lattes",
-              label = "Envie seu currículo Lattes compactado",
-              accept = ".zip",
-              placeholder = "Nenhum arquivo selecionado",
-              buttonLabel = "Selecionar arquivo"
-            ),
-            
-            
-            textOutput("status_upload"),
-            
-            # Botão de instruções
-            actionButton(
-              inputId = "ajuda_arquivo",
-              label = tagList(
-                " Como obter meu arquivo?"
-              ),
-              class = "btn-outline-primary w-100"
-            ),
-            
-            hr(),
-            #acrescimo no tempo de avaliação
-            h4("Informações complementares"),
-            checkboxInput(
-              inputId = "licenca_parental",
-              label = "Teve licença-maternidade ou paternidade?",
-              value = FALSE
-            ),
-            checkboxInput(
-              inputId = "medica",
-              label = "Teve licença médica?",
-              value = FALSE
-            ),
-            conditionalPanel(
-              condition = "input.medica == true",
+            value = "consulta",
+            fluidPage(
+              h2("Consulta de produção científica",
+                 class = "section-title"),
+              p("Informe seus dados para consultar sua classificação."),
               
-              numericInput(
-                inputId = "tempo_saude_meses",
-                label = "Tempo de afastamento (meses)",
-                value = 0,
-                min = 0,
-                step = 1
+              fluidRow(
+                
+                # Barra lateral com opções
+                column(
+                  width = 3,
+                  div(
+                    class = "sidebar-box",
+                    h4("Identificação"),
+                    
+                    # Receb arquivo .zip com o lattes
+                    fileInput(
+                      inputId = "arquivo_lattes",
+                      label = "Envie seu currículo Lattes compactado",
+                      accept = ".zip",
+                      placeholder = "Nenhum arquivo selecionado",
+                      buttonLabel = "Selecionar arquivo"
+                    ),
+                    
+                    
+                    textOutput("status_upload"),
+                    
+                    # Help button: instructions and tutorial download are grouped together
+                    actionButton(
+                      inputId = "ajuda_arquivo",
+                      label = "Ajuda: como enviar meu currículo?",
+                      class = "btn-outline-primary w-100"
+                    ),
+                    
+                    hr(),
+                    #acrescimo no tempo de avaliação
+                    h4("Informações complementares"),
+                    checkboxInput(
+                      inputId = "licenca_parental",
+                      label = "Teve licença-maternidade ou paternidade?",
+                      value = FALSE
+                    ),
+                    checkboxInput(
+                      inputId = "medica",
+                      label = "Teve licença médica?",
+                      value = FALSE
+                    ),
+                    conditionalPanel(
+                      condition = "input.medica == true",
+                      
+                      numericInput(
+                        inputId = "tempo_saude_meses",
+                        label = "Tempo de afastamento (meses)",
+                        value = 0,
+                        min = 0,
+                        step = 1
+                      )
+                    ),
+                    checkboxInput(
+                      inputId = "pcd",
+                      label = "Possui condição relacionada à deficiência (PcD)?",
+                      value = FALSE
+                    ),
+                    
+                    
+                    #aplicar
+                    actionButton(
+                      inputId = "consultar",
+                      label = "Consultar pontuação",
+                      class = "btn-primary w-100"
+                    )
+                  )
+                ),
+                
+                
+                
+                # AREA CENTRAL COM OS RESULTADOS
+                column(
+                  width = 9,
+                  
+                  h4("Resultado da classificação"),
+                  
+                  # Cards das notas
+                  fluidRow(
+                    
+                    column(width = 6,
+                           div(class = "metric-card",
+                               h5("Nota total geral"),
+                               div(class = "score", textOutput("nota_geral", inline = TRUE)),
+                               p("Pontuação Geral")
+                           )
+                    ),
+                    
+                    column(width = 6,
+                           div(class = "metric-card",
+                               h5("Nota em Matemática"),
+                               div(class = "score",
+                                   textOutput("nota_matematica", inline = TRUE)),
+                               p("Pontuação na Área de Matemática")
+                           )
+                    )
+                  ),
+                  
+                  # Card do período de avaliação
+                  div(class = "period-card",
+                      h5("Período de avaliação"),
+                      div(class = "period-value", textOutput("periodo_resultado", inline = TRUE)),
+                      hr(),
+                      uiOutput("status_credenciamento")
+                  ),
+                  
+                  
+                  
+                  # Publication summary
+                  div(
+                    class = "result-card summary-section",
+                    
+                    h4("Resumo da produção científica"),
+                    
+                    p("Quantidade de artigos identificados e avaliados no currículo."),
+                    
+                    fluidRow(
+                      
+                      column(
+                        width = 3,
+                        div(
+                          class = "metric-card summary-metric-card",
+                          h5("Artigos extraídos"),
+                          div(class = "score",
+                              textOutput("total_extraidos", inline = TRUE)),
+                          p("Total identificado no Lattes")
+                        )
+                      ),
+                      
+                      column(
+                        width = 3,
+                        div(
+                          class = "metric-card summary-metric-card",
+                          h5("Dentro do período"),
+                          div(class = "score",
+                              textOutput("total_periodo", inline = TRUE)),
+                          p("Artigos considerados")
+                        )
+                      ),
+                      
+                      column(
+                        width = 3,
+                        div(
+                          class = "metric-card summary-metric-card",
+                          h5("Localizados"),
+                          div(class = "score",
+                              textOutput("total_localizados", inline = TRUE)),
+                          p("Encontrados na base geral")
+                        )
+                      ),
+                      
+                      column(
+                        width = 3,
+                        div(
+                          class = "metric-card summary-metric-card",
+                          h5("Não localizados"),
+                          div(class = "score",
+                              textOutput("total_nao_localizados", inline = TRUE)),
+                          p("Sem correspondência na base")
+                        )
+                      )
+                      
+                    )
+                  )
+                  
+                  
+                )
               )
-            ),
-           checkboxInput(
-              inputId = "pcd",
-              label = "Possui condição relacionada à deficiência (PcD)?",
-              value = FALSE
-            ),
-           
-           
-           #aplicar
-            actionButton(
-              inputId = "consultar",
-              label = "Consultar pontuação",
-              class = "btn-primary w-100"
             )
-          )
-        ),
-        
-        
-        
-        # AREA CENTRAL COM OS RESULTADOS
-        column(
-          width = 9,
-          
-          h4("Resultado da classificação"),
-          
-          # Cards das notas
-          fluidRow(
-            
-            column(width = 6,
-                  div(class = "metric-card",
-                  h5("Nota total geral"),
-                  div(class = "score", textOutput("nota_geral", inline = TRUE)),
-                  p("Pontuação Geral")
-              )
-            ),
-            
-            column(width = 6,
-                  div(class = "metric-card",
-                  h5("Nota em Matemática"),
-                  div(class = "score",
-                  textOutput("nota_matematica", inline = TRUE)),
-                  p("Pontuação na Área de Matemática")
-              )
-            )
-          ),
-          
-          # Card do período de avaliação
-          div(class = "period-card",
-              h5("Período de avaliação"),
-              div(class = "period-value", textOutput("periodo_resultado", inline = TRUE)),
-              hr(),
-              uiOutput("status_credenciamento")
-          ),
-          
-          
-          
-          # Publication summary
-          div(
-            class = "result-card",
-            
-            h4("Resumo da produção científica"),
-            
-            p("Quantidade de artigos identificados e avaliados no currículo."),
-            
-            fluidRow(
-              
-              column(
-                width = 3,
-                div(
-                  class = "metric-card",
-                  h5("Artigos extraídos"),
-                  div(class = "score",
-                      textOutput("total_extraidos", inline = TRUE)),
-                  p("Total identificado no Lattes")
-                )
-              ),
-              
-              column(
-                width = 3,
-                div(
-                  class = "metric-card",
-                  h5("Dentro do período"),
-                  div(class = "score",
-                      textOutput("total_periodo", inline = TRUE)),
-                  p("Artigos considerados")
-                )
-              ),
-              
-              column(
-                width = 3,
-                div(
-                  class = "metric-card",
-                  h5("Localizados"),
-                  div(class = "score",
-                      textOutput("total_localizados", inline = TRUE)),
-                  p("Encontrados na base geral")
-                )
-              ),
-              
-              column(
-                width = 3,
-                div(
-                  class = "metric-card",
-                  h5("Não localizados"),
-                  div(class = "score",
-                      textOutput("total_nao_localizados", inline = TRUE)),
-                  p("Sem correspondência na base")
-                )
-              )
-              
-            )
-          )
-          
-          
-        )
-      )
-    )
   ),
-
-##### ARTIGOS #####
-
-    tabPanel( "Artigos",
-             value = "artigos",
   
-        fluidPage(
+  ##### ARTIGOS #####
   
-           # DESTAQUE DOS QUATRO MELHORES ARTIGOS
-           div(class = "result-card",
-           h4("Artigos em destaque",
-           class = "section-title"),
-           p("Até quatro artigos com as maiores pontuações na sua avaliação foram:."),
-           tableOutput("tabela_top4")),
-           br(),
-    
-    # LISTA COMPLETA
-    
-            div(class = "result-card",
-            h4("Todas as publicações",
-            class = "section-title"),
-            p("Relação completa dos artigos identificados no arquivo enviado."),
-            tableOutput("tabela_artigos")
-    )
-    
-  )
-),
-
-
+  tabPanel( "Artigos",
+            value = "artigos",
+            
+            fluidPage(
+              
+              # DESTAQUE DOS QUATRO MELHORES ARTIGOS
+              div(class = "result-card",
+                  h4("Artigos em destaque",
+                     class = "section-title"),
+                  p("Até quatro artigos com as maiores pontuações na sua avaliação foram:."),
+                  tableOutput("tabela_top4")),
+              br(),
+              
+              # LISTA COMPLETA
+              
+              div(class = "result-card",
+                  h4("Todas as publicações",
+                     class = "section-title"),
+                  p("Relação completa dos artigos identificados no arquivo enviado."),
+                  tableOutput("tabela_artigos")
+              )
+              
+            )
+  ),
+  
+  
 )
 
 # Main application container
@@ -382,7 +422,7 @@ server <- function(input, output, session) {
                justify-content: center;
                align-items: center;
               padding: 20px;",
-      tags$div(style = " width: 100%;
+               tags$div(style = " width: 100%;
               max-width: 360px;
               padding: 28px;
               background-color: white;
@@ -390,25 +430,25 @@ server <- function(input, output, session) {
               border-radius: 15px;
               text-align: center;
               box-shadow: 0 4px 15px rgba(24, 59, 86, 0.06);",
-              icon("lock",
-                  style = "font-size: 30px;
+                        icon("lock",
+                             style = "font-size: 30px;
                            color: #183B56;
                            margin-bottom: 10px;"),
-          
-      tags$h2("Consulta de Credenciamento",
-              style = "color: #183B56;
+                        
+                        tags$h2("Consulta de Credenciamento",
+                                style = "color: #183B56;
                       font-size: 25px;
                       font-weight: 600;
                       margin-bottom: 8px;"),
-     passwordInput(inputId = "senha",
-                   label = "Digite sua senha de acesso:",
-                   placeholder = "Senha"),
-          
-     actionButton(inputId = "entrar_sistema",
-                 label = "Entrar",
-                  class = "btn-primary w-100"
-          )
-        )
+                        passwordInput(inputId = "senha",
+                                      label = "Digite sua senha de acesso:",
+                                      placeholder = "Senha"),
+                        
+                        actionButton(inputId = "entrar_sistema",
+                                     label = "Entrar",
+                                     class = "btn-primary w-100"
+                        )
+               )
       )
     )
   })
@@ -436,7 +476,7 @@ server <- function(input, output, session) {
   #Reatividade para publicação da nota
   resultado_avaliacao <- reactiveVal(NULL)
   
- 
+  
   # NAVEGAÇÃO ENTRE AS ABAS
   
   observeEvent(input$entrar, {
@@ -450,18 +490,58 @@ server <- function(input, output, session) {
   
   
   
-    #INSTRUÇÕES DE UPLOAD
+  #INSTRUÇÕES DE UPLOAD
   
   observeEvent(input$ajuda_arquivo, {
-      req(autenticado()) #Garante que a autenticação TRUE
-      showModal(modalDialog(title = "Como obter seu arquivo?",
-                                   "Salve seu currículo Lattes em formato HTML e compacte esse arquivo em ZIP antes de enviá-lo.",
-                           footer = modalButton("Entendi"),
-                           easyClose = TRUE
-      ) 
+    req(autenticado())
+    
+    showModal(
+      modalDialog(
+        title = "Ajuda: como enviar meu currículo?",
+        size = "m",
+        easyClose = TRUE,
+        
+        tags$p("Siga estas etapas para preparar o arquivo do seu Currículo Lattes:"),
+        tags$ol(
+          tags$li("Acesse seu Currículo Lattes no navegador."),
+          tags$li("No navegador, escolha a opção Salvar página como (ou pressione Ctrl + S)."),
+          tags$li("Salve a página no formato HTML, mantendo também a pasta de arquivos criada pelo navegador (geralmente terminada em _files)."),
+          tags$li("Selecione o arquivo HTML e a pasta _files e compacte os dois juntos em um único arquivo ZIP."),
+          tags$li("Volte ao aplicativo, selecione o arquivo ZIP e clique em Consultar pontuação.")
+        ),
+        tags$p(
+          "Importante: não envie somente a pasta _files. O arquivo ZIP precisa conter o arquivo HTML.",
+          style = "font-weight: 600;"
+        ),
+        tags$hr(),
+        tags$p("Se preferir, consulte o tutorial ilustrado passo a passo:"),
+        downloadButton(
+          "baixar_tutorial",
+          "Baixar tutorial ilustrado (PDF)",
+          class = "btn-outline-primary w-100"
+        ),
+        
+        footer = modalButton("Fechar")
+      )
     )
-    })
-
+  })
+  
+  # Download the illustrated Lattes tutorial
+  output$baixar_tutorial <- downloadHandler(
+    
+    filename = function() {
+      "Guia_Unicamp_IMECC_Lattes.pdf"
+    },
+    
+    content = function(file) {
+      file.copy(
+        "www/guia_unicamp_imecc_classificacao_lattes.pdf",
+        file
+      )
+    },
+    
+    contentType = "application/pdf"
+  )
   
   
   
@@ -484,7 +564,7 @@ server <- function(input, output, session) {
         input$arquivo_lattes$datapath
       )
       
-     #prepara dados das publicações
+      #prepara dados das publicações
       artigos_lattes <- resultado |>
         mutate(
           across(
@@ -689,7 +769,7 @@ server <- function(input, output, session) {
       )
       
       print(teste_revista)
-     
+      
       
       # Quantidade de artigos por ano
       print(
@@ -787,8 +867,8 @@ server <- function(input, output, session) {
   output$periodo_resultado <- renderText({
     req(consulta_realizada())
     paste("Período de avaliação:",
-           format(periodo_avaliacao(), decimal.mark = ","),
-           "anos")
+          format(periodo_avaliacao(), decimal.mark = ","),
+          "anos")
   })
   
   
@@ -894,7 +974,7 @@ server <- function(input, output, session) {
   # STATUS DE UPLOAD
   
   output$status_upload <- renderText({
-      if (is.null(input$arquivo_lattes)) {
+    if (is.null(input$arquivo_lattes)) {
       return("Nenhum arquivo enviado.")
     }
     
@@ -902,7 +982,7 @@ server <- function(input, output, session) {
       return("Arquivo processado com sucesso.")
     }
     "Arquivo selecionado. Clique em Consultar pontuação."
-    })
+  })
   
   
   
@@ -959,7 +1039,7 @@ server <- function(input, output, session) {
       )
     
   }, striped = TRUE, bordered = FALSE, hover = TRUE)
-
+  
 }
 # Roda o APP
 shinyApp(ui = ui, server = server)
