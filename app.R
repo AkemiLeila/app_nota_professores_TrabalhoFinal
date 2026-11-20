@@ -6,6 +6,70 @@ library(xml2)
 library(dplyr)
 library(stringr)
 library(tibble)
+library(readxl)
+library(DBI)
+library(RSQLite)
+
+#####    Carregamento do banco de dados SQL
+
+# Conexão com SQL
+con <- dbConnect( SQLite(), "database/classificacao.sqlite")
+
+
+# Nota Geral
+sjr_geral <- read_excel(
+  "dados/Tabela_Nota-Geral.xlsx"
+)
+
+# Nota matematica
+sjr_matematica <- read_excel(
+  "dados/Mathematics_area.xlsx"
+)
+
+
+# Renomeando colunas
+sjr_geral <- sjr_geral |>
+  rename(sjr_geral = SJR_geral)
+
+sjr_matematica <- sjr_matematica |>
+  rename(sjr_matematica = SJR_geral)
+
+#separea Issn duplos nas tabelas
+sjr_geral_issn <- sjr_geral |>
+  tidyr::separate_rows(Issn, sep = ",") |>
+  mutate(Issn = trimws(Issn))
+
+#salva tabelas de ISSNs no SQLite
+DBI::dbWriteTable(
+  con,
+  "sjr_geral_issn",
+  sjr_geral_issn,
+  overwrite = TRUE,
+  row.names = FALSE
+)
+
+# Se aS tabelaS não existirE, a função "dbExistsTable" cria, senão ele mantem a que já foi carregada
+if (!dbExistsTable(con, "sjr_geral")) {
+  dbWriteTable(con,
+               "sjr_geral",
+               sjr_geral,
+               row.names = FALSE
+  )
+}
+
+if (!dbExistsTable(con, "sjr_matematica")) {
+  dbWriteTable(con,
+               "sjr_matematica",
+                sjr_matematica,
+                row.names = FALSE
+  )
+  
+}
+
+
+# verifica tabelas existentes
+dbListTables(con)
+
 
 # Carregamento dos arquivos do lattes
 source("funcoes_lattes.R")
@@ -49,11 +113,10 @@ ui_principal <- navbarPage(
     value = "inicio",
     
     fluidPage(
-      div(
-        class = "hero",
+      
+      div(class = "hero",
         h1("Dados para Credenciamento"),
-        p("Consulta de artigos com as maiores notas",
-          "nos últimos quatro anos"),
+        p("Consulta de artigos com as maiores notas nos últimos quatro anos"),
         br(),
         actionButton(
           inputId = "entrar",
@@ -66,17 +129,13 @@ ui_principal <- navbarPage(
   
 #####  CONSULTA #####
 
-  tabPanel(
-    "Consulta",
-    value = "consulta",
-      fluidPage(
-      h2(
-        "Consulta de produção científica",
-        class = "section-title"
-      ),
-      p(
-        "Informe seus dados para consultar sua classificação."
-      ),
+  tabPanel( "Consulta",
+           value = "consulta",
+           fluidPage(
+            h2("Consulta de produção científica",
+            class = "section-title"),
+            p("Informe seus dados para consultar sua classificação."),
+        
       fluidRow(
         
         # Barra lateral com opções
@@ -86,7 +145,7 @@ ui_principal <- navbarPage(
             class = "sidebar-box",
             h4("Identificação"),
             
-            # Upload the Lattes ZIP file
+            # Receb arquivo .zip com o lattes
             fileInput(
               inputId = "arquivo_lattes",
               label = "Envie seu currículo Lattes compactado",
@@ -133,7 +192,7 @@ ui_principal <- navbarPage(
             ),
            checkboxInput(
               inputId = "pcd",
-              label = "Tem filho(a) com deficiência (PCD)?",
+              label = "Possui condição relacionada à deficiência (PcD)?",
               value = FALSE
             ),
            
@@ -147,7 +206,8 @@ ui_principal <- navbarPage(
           )
         ),
         
-        # AREA CENTRAL CO RESULTADOS
+        
+        
         # AREA CENTRAL COM OS RESULTADOS
         column(
           width = 9,
@@ -157,55 +217,30 @@ ui_principal <- navbarPage(
           # Cards das notas
           fluidRow(
             
-            column(
-              width = 6,
-              
-              div(
-                class = "metric-card",
-                
-                h5("Nota total geral"),
-                
-                div(
-                  class = "score",
-                  textOutput("nota_geral", inline = TRUE)
-                ),
-                
-                p("Pontuação Geral")
+            column(width = 6,
+                  div(class = "metric-card",
+                  h5("Nota total geral"),
+                  div(class = "score", textOutput("nota_geral", inline = TRUE)),
+                  p("Pontuação Geral")
               )
             ),
             
-            column(
-              width = 6,
-              
-              div(
-                class = "metric-card",
-                
-                h5("Nota em Matemática"),
-                
-                div(
-                  class = "score",
-                  textOutput("nota_matematica", inline = TRUE)
-                ),
-                
-                p("Pontuação na Área de Matemática")
+            column(width = 6,
+                  div(class = "metric-card",
+                  h5("Nota em Matemática"),
+                  div(class = "score",
+                  textOutput("nota_matematica", inline = TRUE)),
+                  p("Pontuação na Área de Matemática")
               )
             )
           ),
           
           # Card do período de avaliação
-          div(
-            class = "period-card",
-            
-            h5("Período de avaliação"),
-            
-            div(
-              class = "period-value",
-              textOutput("periodo_resultado", inline = TRUE)
-            ),
-            
-            hr(),
-            
-            uiOutput("status_credenciamento")
+          div(class = "period-card",
+              h5("Período de avaliação"),
+              div(class = "period-value", textOutput("periodo_resultado", inline = TRUE)),
+              hr(),
+              uiOutput("status_credenciamento")
           )
         )
       )
@@ -214,48 +249,26 @@ ui_principal <- navbarPage(
 
 ##### ARTIGOS #####
 
-tabPanel(
-  "Artigos",
-  value = "artigos",
+    tabPanel( "Artigos",
+             value = "artigos",
   
-  fluidPage(
-    
-    # DESTAQUE DOS QUATRO MELHORES ARTIGOS
-    
-    div(
-      class = "result-card",
-      
-      h4(
-        "Artigos em destaque",
-        class = "section-title"
-      ),
-      
-      p(
-        "Os quatro artigos com as maiores pontuações
-        na sua avaliação foram:."
-      ),
-      
-      tableOutput("tabela_top4")
-    ),
-    
-    br(),
+        fluidPage(
+  
+           # DESTAQUE DOS QUATRO MELHORES ARTIGOS
+           div(class = "result-card",
+           h4("Artigos em destaque",
+           class = "section-title"),
+           p("Os quatro artigos com as maiores pontuações na sua avaliação foram:."),
+           tableOutput("tabela_top4")),
+           br(),
     
     # LISTA COMPLETA
     
-    div(
-      class = "result-card",
-      
-      h4(
-        "Todas as publicações",
-        class = "section-title"
-      ),
-      
-      p(
-        "Relação completa dos artigos identificados
-        no arquivo enviado."
-      ),
-      
-      tableOutput("tabela_artigos")
+            div(class = "result-card",
+            h4("Todas as publicações",
+            class = "section-title"),
+            p("Relação completa dos artigos identificados no arquivo enviado."),
+            tableOutput("tabela_artigos")
     )
     
   )
@@ -275,117 +288,83 @@ ui <- fluidPage(
 
 server <- function(input, output, session) {
   
-  # Access password
+  # Senha de acesso
   senha_correta <- "Professor2026"
   
-  # Control user authentication
+  # Autenticação
   autenticado <- reactiveVal(FALSE)
   
-  # Display login screen or main application
+  # Se autenticação TRUE ele entra no app pricipal
   output$conteudo <- renderUI({
-    
     if (isTRUE(autenticado())) {
-      
       return(ui_principal)
-      
     }
     
+    
+    #Config da tela da senha
     fluidPage(
-      
-      tags$div(
-        style = "
-      min-height: 90vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 20px;
-    ",
-        
-        tags$div(
-          style = "
-        width: 100%;
-        max-width: 360px;
-        padding: 28px;
-        background-color: white;
-        border: 1px solid #E1E8ED;
-        border-radius: 15px;
-        text-align: center;
-        box-shadow: 0 4px 15px rgba(24, 59, 86, 0.06);
-      ",
+      tags$div(style = " min-height: 90vh;
+               display: flex;
+               justify-content: center;
+               align-items: center;
+              padding: 20px;",
+      tags$div(style = " width: 100%;
+              max-width: 360px;
+              padding: 28px;
+              background-color: white;
+              border: 1px solid #E1E8ED;
+              border-radius: 15px;
+              text-align: center;
+              box-shadow: 0 4px 15px rgba(24, 59, 86, 0.06);",
+              icon("lock",
+                  style = "font-size: 30px;
+                           color: #183B56;
+                           margin-bottom: 10px;"),
           
-          icon(
-            "lock",
-            style = "
-          font-size: 30px;
-          color: #183B56;
-          margin-bottom: 10px;
-        "
-          ),
+      tags$h2("Consulta de Credenciamento",
+              style = "color: #183B56;
+                      font-size: 25px;
+                      font-weight: 600;
+                      margin-bottom: 8px;"),
+     passwordInput(inputId = "senha",
+                   label = "Digite sua senha de acesso:",
+                   placeholder = "Senha"),
           
-          tags$h2(
-            "Classificação Acadêmica",
-            style = "
-          color: #183B56;
-          font-size: 25px;
-          font-weight: 600;
-          margin-bottom: 8px;
-        "
-          ),
-          
-          tags$p(
-            "Acesso restrito aos professores.",
-            style = "
-          color: #6C8293;
-          font-size: 14px;
-          margin-bottom: 22px;
-        "
-          ),
-          
-          passwordInput(
-            inputId = "senha",
-            label = "Digite sua senha de acesso:",
-            placeholder = "Senha"
-          ),
-          
-          actionButton(
-            inputId = "entrar_sistema",
-            label = "Entrar",
-            class = "btn-primary w-100"
+     actionButton(inputId = "entrar_sistema",
+                 label = "Entrar",
+                  class = "btn-primary w-100"
           )
         )
       )
     )
   })
   
-  # Check access password
+  
+  
+  # Reatividade para Senha correta e incorreta
   observeEvent(input$entrar_sistema, {
-    
     if (identical(input$senha, senha_correta)) {
-      
       autenticado(TRUE)
-      
     } else {
-      
       showNotification(
         "Senha incorreta. Tente novamente.",
         type = "error"
       )
-      
     }
-    
   })
-  # Store uploaded publication data
+  
+  # Objeto que armazena dados lidos no lattes (reatividade que começa vazio)
   dados_publicacoes <- reactiveVal(NULL)
   
-  # Control whether a consultation was completed
+  # Controla o final da consulta (reatividade começa no FALSE)
   consulta_realizada <- reactiveVal(FALSE)
   
-  # ==========================================
-  # 1. NAVIGATION BETWEEN TABS
-  # ==========================================
+  
+  
+ 
+  # NAVEGAÇÃO ENTRE AS ABAS
   
   observeEvent(input$entrar, {
-    
     updateNavbarPage(
       session,
       inputId = "pagina",
@@ -394,173 +373,201 @@ server <- function(input, output, session) {
     
   })
   
-  # ==========================================
-  # 2. UPLOAD INSTRUCTIONS
-  # ==========================================
+  
+  
+    #INSTRUÇÕES DE UPLOAD
   
   observeEvent(input$ajuda_arquivo, {
-  
-      req(autenticado())
-    
-    showModal(
-      modalDialog(
-        title = "Como obter seu arquivo?",
-        
-        "Salve seu currículo Lattes em formato HTML e compacte esse arquivo em ZIP antes de enviá-lo.",
-        
-        footer = modalButton("Entendi"),
-        easyClose = TRUE
-      )
+      req(autenticado()) #Garante que a autenticação TRUE
+      showModal(modalDialog(title = "Como obter seu arquivo?",
+                                   "Salve seu currículo Lattes em formato HTML e compacte esse arquivo em ZIP antes de enviá-lo.",
+                           footer = modalButton("Entendi"),
+                           easyClose = TRUE
+      ) 
     )
-    
-  })
+    })
+
   
-  # ==========================================
-  # 3. PROCESS THE UPLOADED ZIP
-  # ==========================================
-  observeEvent(input$consultar, {
-    
+  
+  
+  #Processamento do arquivo .zip
+  
+  observeEvent(input$consultar, { #começa no botão "consultar"
+    #verificações
     req(autenticado())
     req(input$arquivo_lattes)
-    
+    #Limparesultados anteriores
     consulta_realizada(FALSE)
     dados_publicacoes(NULL)
     
-    tryCatch({
-      
-      # Process the uploaded ZIP file
-      resultado <- processar_zip(
+    tryCatch({ #garante que se o arquivo não for compatível ele retornara Error
+      resultado <- processar_zip( #processo o arquivo em um caminho temporário
         input$arquivo_lattes$datapath
       )
       
-      # Store extracted publications
-      dados_publicacoes(resultado)
+      # checagem
+      print(names(resultado))
+      print(head(resultado))
+      str(resultado)
       
+      artigos_lattes <- resultado |>
+        mutate(
+          across(
+            c(autores, titulo, periodico, doi, issn),
+            ~ trimws(as.character(.x))
+          )
+        )
+      dados_publicacoes(artigos_lattes)
       consulta_realizada(TRUE)
-      
-      showNotification(
-        "Currículo processado com sucesso!",
-        type = "message"
+      DBI::dbWriteTable(
+        con,
+        "artigos_lattes",
+        publicacoes_periodo(),
+        temporary = TRUE,
+        overwrite = TRUE,
+        row.names = FALSE
       )
       
-    }, error = function(e) {
       
+      
+      print(
+        DBI::dbGetQuery(
+          con,
+          "
+    SELECT COUNT(*) AS total
+    FROM artigos_lattes
+    "
+        )
+      )
+      
+      
+      # Teste do filtro temporal
+      print(publicacoes_periodo())
+      
+      # Quantidade de artigos selecionados
+      print(nrow(publicacoes_periodo()))
+      
+      # Quantidade de artigos por ano
+      print(
+        publicacoes_periodo() |>
+          count(ano, sort = TRUE)
+      )
+      
+      
+      showNotification("Currículo processado com sucesso!",
+                       type = "message")
+      
+      #se ocorrer erro, exibe a mensagem
+    }, error = function(e) {
       showNotification(
         paste("Erro ao processar o arquivo:", e$message),
         type = "error",
         duration = NULL
       )
-      
     })
-    
   })
   
-  # ==========================================
-  # 4. EVALUATION PERIOD
-  # ==========================================
+  
+  
+  
+  # CALCULO DO PERIODO DE AVALIAÇÃO
   
   periodo_avaliacao <- reactive({
-    
     anos <- 4
-    
     if (isTRUE(input$maternidade)) {
       anos <- anos + 2
     }
-    
     if (isTRUE(input$pcd)) {
       anos <- anos + 2
     }
-    
     if (isTRUE(input$medica)) {
-      
       meses <- input$tempo_saude_meses
-      
       req(!is.null(meses), meses >= 0)
-      
       anos <- anos + meses / 12
-      
     }
     
     anos
     
   })
   
+  #Filtro para periodo de avaliação
+  publicacoes_periodo <- reactive({
+    
+    req(consulta_realizada()) #garante consulta
+    artigos <- dados_publicacoes()
+    req(!is.null(artigos))
+    ano_referencia <-  as.integer(format(Sys.Date(), "%Y")) #usa data atual
+    anos <- periodo_avaliacao() #função para avaliação do periodo em anos
+    anos_calendario <- ceiling(anos) #arredonda pra cima o resultado
+    ano_inicial <- ano_referencia - anos_calendario
+    #filtro
+    artigos_filtrados <- artigos %>%  
+                           filter(
+                             !is.na(ano),
+                             ano >= ano_inicial,
+                             ano < ano_referencia) %>% 
+                              arrange(desc(ano))
+    
+                         return(artigos_filtrados)
+                           
+  })
+  
+  
+  
+  
+  #APRESENTA RESULTADOS
+  
   output$periodo_resultado <- renderText({
-    
     req(consulta_realizada())
-    
-    paste(
-      "Período de avaliação:",
-      format(periodo_avaliacao(), decimal.mark = ","),
-      "anos"
-    )
-    
+    paste("Período de avaliação:",
+           format(periodo_avaliacao(), decimal.mark = ","),
+           "anos")
   })
   
-  # ==========================================
-  # 5. GENERAL SCORE - TEMPORARY EXAMPLE
-  # ==========================================
   
-  output$nota_geral <- renderText({
-    
-    req(consulta_realizada())
-    
-    "Aguardando cálculo"
-    
-  })
   
-  # ==========================================
-  # 6. MATHEMATICS SCORE - TEMPORARY EXAMPLE
-  # ==========================================
   
-  output$nota_matematica <- renderText({
-    
-    req(consulta_realizada())
-    
-    "Aguardando cálculo"
-    
-  })
+  # NOTA GERAL
   
-  # ==========================================
-  # 7. CREDENTIALING STATUS
-  # ==========================================
+  output$nota_geral <- renderText({req(consulta_realizada())
+                                  "Aguardando cálculo"})
+  
+  # NOTA MATEMATICA
+  
+  output$nota_matematica <- renderText({req(consulta_realizada())
+                                       "Aguardando cálculo"})
+  
+  
+  
+  #STATUS DO CREDENDIAMENTO
   
   output$status_credenciamento <- renderUI({
-    
     req(consulta_realizada())
-    
-    div(
-      class = "eligibility-status",
-      style = "font-size: 16px; color: #6C8293;",
-      
-      icon("clock"),
-      " Publicações extraídas. Pontuação ainda não calculada."
-      
-    )
-    
-  })
+    div(class = "eligibility-status",
+        style = "font-size: 16px; color: #6C8293;",
+        icon("clock"),
+        " Publicações extraídas. Pontuação ainda não calculada.")
+    })
   
-  # ==========================================
-  # 8. UPLOAD STATUS
-  # ==========================================
+  
+  
+  
+  # STATUS DE UPLOAD
   
   output$status_upload <- renderText({
-    
-    if (is.null(input$arquivo_lattes)) {
+      if (is.null(input$arquivo_lattes)) {
       return("Nenhum arquivo enviado.")
     }
     
     if (consulta_realizada()) {
       return("Arquivo processado com sucesso.")
     }
-    
     "Arquivo selecionado. Clique em Consultar pontuação."
-    
-  })
+    })
   
-  # ==========================================
-  # 9. FOUR MOST RECENT PUBLICATIONS
-  # ==========================================
+  
+  
+  #top 4 artigos (melhores notas)
   
   output$tabela_top4 <- renderTable({
     
@@ -573,15 +580,16 @@ server <- function(input, output, session) {
     
   }, striped = TRUE, bordered = FALSE, hover = TRUE)
   
-  # ==========================================
-  # 10. COMPLETE PUBLICATION LIST
-  # ==========================================
+  
+  
+  # LISTA COMPLETA DE PUBLICAÇÕES POR ORDEM DECRESCENTE DE NOTAS
   
   output$tabela_artigos <- renderTable({
     
     req(consulta_realizada())
     
     dados_publicacoes() |>
+      arrange(desc(ano)) |>
       select(
         autores,
         titulo,
