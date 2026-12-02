@@ -1,9 +1,8 @@
-Bruce Trevisan                  RA 277200
-João Augusto Zafallon           RA 174500
-Leila Akemi de Paula Kawanishi  RA 277185
-Otávio Ribeiro Mello            RA 217398
+Bruce Trevisan                  RA 277200 <br>
+João Augusto Zafallon           RA 174500 <br>
+Leila Akemi de Paula Kawanishi  RA 277185 <br>
+Otávio Ribeiro Mello            RA 217398 <br>
 Vitor Augusto Costa             RA 267117
-
 
 # Classificação Acadêmica -- Credenciamento Estatística IMECC/Unicamp
 
