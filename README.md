@@ -22,7 +22,7 @@ A partir dessas tabelas, foram construídas as bases de pontuação SJR geral e 
 ## Acesso ao projeto
 
 - **Aplicação:** [Classificação Acadêmica -- IMECC/Unicamp](https://akemileila.shinyapps.io/app_notas_professores/)
-- **Repositório com os códigos:** [GitHub -- ME315 Trabalho Final 2026](https://github.com/AkemiLeila/-ME315-trabalho_final_2026_app_notas)
+- **Repositório com os códigos:** [GitHub -- ME315 Trabalho Final 2026](https://github.com/AkemiLeila/app_nota_professores_TrabalhoFinal)
 
 ## Organização dos arquivos
 
