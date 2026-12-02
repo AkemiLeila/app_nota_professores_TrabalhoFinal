@@ -1,0 +1,76 @@
+---
+title: "testecodigogeral"
+format: html
+editor: visual
+---
+
+# Codigo de junção das tabelas para SJR_geral
+
+# Pacotes
+
+```{r}
+library(DBI)
+library(RSQLite)
+library(readxl)
+library(dplyr)
+```
+
+# Conexão do R com SQLite
+
+```{r}
+con <- dbConnect(RSQLite::SQLite(), ":memory:")
+```
+
+# Carregamento dos dados (27 areas)
+
+```{r}
+
+
+# Extrai os arquivos do ZIP
+arquivos <- unzip("minhas_27_tabelas.zip", exdir = tempdir())
+
+# Seleciona apenas os arquivos Excel
+arquivos <- arquivos[grepl("\\.xlsx$", arquivos, ignore.case = TRUE)]
+
+# Lê e reúne todas as planilhas
+lista_tabelas <- lapply(arquivos, read_excel)
+
+# Empilha as 27 tabelas
+dados_completos <- bind_rows(lista_tabelas)
+
+# Armazena os dados no SQLite
+dbWriteTable(
+  con,
+  "todas_tabelas",
+  dados_completos,
+  overwrite = TRUE
+)
+```
+
+# gera tabela final
+
+```{sql connection=con, output.var="tabela_geral"}
+
+
+SELECT 
+    Issn,
+    Title,
+    MAX(CAST(REPLACE(SJR_geral, ',', '.') AS REAL)) AS SJR_final
+FROM 
+    todas_tabelas
+WHERE 
+    Title IS NOT NULL
+GROUP BY 
+    Issn, 
+    Title
+ORDER BY 
+    Title;
+```
+
+```{r}
+writexl::write_xlsx(tabela_geral, "Tabela_Geral.xlsx")
+```
+
+```{r}
+dbDisconnect(con)
+```
