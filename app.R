@@ -29,8 +29,9 @@ sjr_matematica <- read_excel(
 # Separate multiple ISSNs into individual rows
 sjr_matematica_issn <- sjr_matematica |>
   tidyr::separate_rows(Issn, sep = ",") |>
-  mutate(Issn = trimws(Issn))
-
+  mutate(
+    Issn = toupper(gsub("[^[:alnum:]]", "", trimws(Issn)))
+  )
 # Save the Mathematics table in SQLite
 DBI::dbWriteTable(
   con,
@@ -42,7 +43,7 @@ DBI::dbWriteTable(
 
 # Renomeando colunas
 sjr_geral <- sjr_geral |>
-  rename(sjr_geral = SJR_geral)
+  rename(sjr_geral = SJR_final)
 
 sjr_matematica <- sjr_matematica |>
   rename(sjr_matematica = SJR_geral)
@@ -50,7 +51,9 @@ sjr_matematica <- sjr_matematica |>
 #separea Issn duplos nas tabelas
 sjr_geral_issn <- sjr_geral |>
   tidyr::separate_rows(Issn, sep = ",") |>
-  mutate(Issn = trimws(Issn))
+  mutate(
+    Issn = toupper(gsub("[^[:alnum:]]", "", trimws(Issn)))
+  )
 
 #salva tabelas de ISSNs no SQLite
 DBI::dbWriteTable(
@@ -60,6 +63,7 @@ DBI::dbWriteTable(
   overwrite = TRUE,
   row.names = FALSE
 )
+
 
 # Se aS tabelaS não existirE, a função "dbExistsTable" cria, senão ele mantem a que já foi carregada
 if (!dbExistsTable(con, "sjr_geral")) {
@@ -545,50 +549,44 @@ server <- function(input, output, session) {
   
   
   
-  #Processamento do arquivo .zip
-  
-  observeEvent(input$consultar, { #começa no botão "consultar"
-    #verificações iniciais
+  # Processamento do arquivo .zip
+  observeEvent(input$consultar, {
+    
+    # Verificações iniciais
     req(autenticado())
     req(input$arquivo_lattes)
     
-    #Limparesultados anteriores
+    # Limpa os resultados anteriores
     consulta_realizada(FALSE)
     dados_publicacoes(NULL)
     resultado_avaliacao(NULL)
     
-    tryCatch({ 
+    tryCatch({
       
-      #extrai publicações do lattes
-      resultado <- processar_zip( 
+      # Extrai as publicações do Lattes
+      resultado <- processar_zip(
         input$arquivo_lattes$datapath
       )
       
-      #prepara dados das publicações
+      # Prepara os dados das publicações
       artigos_lattes <- resultado |>
         mutate(
           across(
             c(autores, titulo, periodico, doi, issn),
             ~ trimws(as.character(.x))
+          ),
+          issn = toupper(gsub("[^[:alnum:]]", "", issn)),
+          periodico = if_else(
+            grepl("REVISTA BRASILEIRA DE FINANÇAS", toupper(periodico)),
+            "REVISTA BRASILEIRA DE FINANÇAS",
+            periodico
           )
         )
       
-      
-      # Check the structure of the SJR tables
-      print(DBI::dbGetQuery(
-        con,
-        "PRAGMA table_info(sjr_geral_issn)"
-      ))
-      
-      print(DBI::dbGetQuery(
-        con,
-        "PRAGMA table_info(sjr_matematica_issn)"
-      ))
       dados_publicacoes(artigos_lattes)
       consulta_realizada(TRUE)
       
-      
-      #cria uma tabela temporaria SQL
+      # Cria a tabela temporária com as publicações do período
       DBI::dbWriteTable(
         con,
         "artigos_lattes",
@@ -598,63 +596,54 @@ server <- function(input, output, session) {
         row.names = FALSE
       )
       
-      #checa os numeros das publicações
-      print(
-        DBI::dbGetQuery(
-          con,
-          "
-    SELECT COUNT(*) AS total
-    FROM artigos_lattes
-    "
-        )
-      )
-      
-      #coombina com os dados da tabela de notas gerais
+      # Consulta as notas gerais e de Matemática
       resultado_sjr <- DBI::dbGetQuery(
         con,
         "
-  SELECT
-    a.autores,
-    a.titulo,
-    a.periodico,
-    a.ano,
-    a.issn,
+      SELECT
+        a.autores,
+        a.titulo,
+        a.periodico,
+        a.ano,
+        a.issn,
 
-    -- General SJR: ISSN first, title as fallback
-    COALESCE(
-      (
-        SELECT MAX(g.sjr_geral)
-        FROM sjr_geral_issn AS g
-        WHERE TRIM(g.Issn) = TRIM(a.issn)
-      ),
-      (
-        SELECT MAX(g.sjr_geral)
-        FROM sjr_geral_issn AS g
-        WHERE UPPER(TRIM(g.Title)) = UPPER(TRIM(a.periodico))
-      )
-    ) AS sjr_geral,
+        COALESCE(
+          (
+            SELECT MAX(g.sjr_geral)
+            FROM sjr_geral_issn AS g
+            WHERE TRIM(g.Issn) = TRIM(a.issn)
+          ),
+          (
+            SELECT MAX(g.sjr_geral)
+            FROM sjr_geral_issn AS g
+            WHERE
+              g.Title IS NOT NULL
+              AND TRIM(g.Title) <> ''
+              AND UPPER(TRIM(g.Title)) = UPPER(TRIM(a.periodico))
+          )
+        ) AS sjr_geral,
 
-    -- Mathematics SJR: ISSN first, title as fallback
-    COALESCE(
-      (
-        SELECT MAX(m.SJR_geral)
-        FROM sjr_matematica_issn AS m
-        WHERE TRIM(m.Issn) = TRIM(a.issn)
-      ),
-      (
-        SELECT MAX(m.SJR_geral)
-        FROM sjr_matematica_issn AS m
-        WHERE UPPER(TRIM(m.Title)) = UPPER(TRIM(a.periodico))
-      )
-    ) AS sjr_matematica
+        COALESCE(
+          (
+            SELECT MAX(m.SJR_geral)
+            FROM sjr_matematica_issn AS m
+            WHERE TRIM(m.Issn) = TRIM(a.issn)
+          ),
+          (
+            SELECT MAX(m.SJR_geral)
+            FROM sjr_matematica_issn AS m
+            WHERE
+              m.Title IS NOT NULL
+              AND TRIM(m.Title) <> ''
+              AND UPPER(TRIM(m.Title)) = UPPER(TRIM(a.periodico))
+          )
+        ) AS sjr_matematica
 
-  FROM artigos_lattes AS a
-  "
+      FROM artigos_lattes AS a
+      "
       )
       
-      print(resultado_sjr)
-      
-      # Calculate the sum of the four highest SJR scores
+      # Soma as quatro maiores notas válidas
       calcular_soma_top4 <- function(dados, coluna) {
         
         notas <- dados[[coluna]]
@@ -671,7 +660,7 @@ server <- function(input, output, session) {
         sum(head(notas_ordenadas, 4))
       }
       
-      # Calculate general and Mathematics scores
+      # Calcula as notas gerais e de Matemática
       nota_geral_calculada <- calcular_soma_top4(
         resultado_sjr,
         "sjr_geral"
@@ -682,27 +671,28 @@ server <- function(input, output, session) {
         "sjr_matematica"
       )
       
-      # Check credentialing eligibility
+      # Verifica se o professor está apto ao credenciamento
       credenciamento_apto <- nota_geral_calculada > 1.25
       
-      #Calcula os resumos
+      # Calcula os totais de publicações
       total_extraidos <- nrow(artigos_lattes)
       total_periodo <- nrow(resultado_sjr)
+      
       total_localizados <- sum(
         !is.na(resultado_sjr$sjr_geral)
       )
+      
       total_nao_localizados <- sum(
         is.na(resultado_sjr$sjr_geral)
       )
       
-      # Store the evaluation results
+      # Armazena os resultados da avaliação
       resultado_avaliacao(
         list(
           artigos = resultado_sjr,
           nota_geral = nota_geral_calculada,
           nota_matematica = nota_matematica_calculada,
           apto = credenciamento_apto,
-          
           total_extraidos = total_extraidos,
           total_periodo = total_periodo,
           total_localizados = total_localizados,
@@ -710,84 +700,19 @@ server <- function(input, output, session) {
         )
       )
       
-      # Display results in the Console
-      print(nota_geral_calculada)
-      print(nota_matematica_calculada)
-      print(credenciamento_apto)
-      
-      
-      
-      
-      # Check whether the ISSNs exist in the SJR table
-      teste_issn <- DBI::dbGetQuery(
-        con,
-        "
-  SELECT *
-  FROM sjr_geral_issn
-  WHERE Issn IN (
-    '19845146',
-    '16790731',
-    '15372707',
-    '1099131X',
-    '24523062'
-  )
-  "
+      showNotification(
+        "Currículo processado com sucesso!",
+        type = "message"
       )
       
-      print(teste_issn)
-      
-      
-      # Search for Journal of Forecasting by title
-      teste_titulo <- DBI::dbGetQuery(
-        con,
-        "
-  SELECT
-    Title,
-    Issn,
-    sjr_geral
-  FROM sjr_geral_issn
-  WHERE UPPER(Title) LIKE '%JOURNAL OF FORECASTING%'
-  "
-      )
-      
-      print(teste_titulo)
-      
-      
-      # Search for Brazilian Finance Review by title
-      teste_revista <- DBI::dbGetQuery(
-        con,
-        "
-  SELECT
-    Title,
-    Issn,
-    sjr_geral
-  FROM sjr_geral_issn
-  WHERE
-    UPPER(Title) LIKE '%BRAZILIAN FINANCE%'
-    OR UPPER(Title) LIKE '%REVISTA BRASILEIRA DE FINANCAS%'
-  "
-      )
-      
-      print(teste_revista)
-      
-      
-      # Quantidade de artigos por ano
-      print(
-        publicacoes_periodo() |>
-          count(ano, sort = TRUE)
-      )
-      
-      
-      showNotification("Currículo processado com sucesso!",
-                       type = "message")
-      
-      #se ocorrer erro, exibe a mensagem
     }, error = function(e) {
+      
       showNotification(
         paste("Erro ao processar o arquivo:", e$message),
         type = "error",
         duration = NULL
       )
+      
     })
   })
   
