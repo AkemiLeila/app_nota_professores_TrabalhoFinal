@@ -613,3 +613,4 @@ glimpse(dados_artigos)
 
 # Check missing values
 colSums(is.na(dados_artigos))
+
