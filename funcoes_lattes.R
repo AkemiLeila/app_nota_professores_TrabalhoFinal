@@ -1,5 +1,7 @@
 
-# Ensure that extracted values are valid single-character strings
+# Garante que o valor extraído seja um texto válido
+# Padronização dos valores extraídos
+
 normalizar_valor <- function(x) {
   
   if (length(x) == 0 || is.na(x[1])) {
@@ -15,8 +17,9 @@ normalizar_valor <- function(x) {
   x
 }
 
+# Extrai uma informação da referência do artigo
+# Leitura dos dados da referência
 
-# Extract a parameter from the citation URL
 extrair_parametro <- function(cvuri, parametro) {
   
   if (length(cvuri) == 0 || is.na(cvuri) || cvuri == "") {
@@ -53,14 +56,15 @@ extrair_parametro <- function(cvuri, parametro) {
   resultado[1]
 }
 
+# Separa os autores da referência da publicação
+# Extração dos autores e da referência
 
-# Extract authors and publication reference
 extrair_autores_referencia <- function(artigo) {
   
   detalhes <- artigo |>
     html_element(".transform")
   
-  # Return missing values if the expected structure is absent
+  # Se a estrutura esperada não existir, retorna valores vazios
   if (length(detalhes) == 0 ||
       inherits(detalhes, "xml_missing")) {
     return(tibble(
@@ -97,7 +101,7 @@ extrair_autores_referencia <- function(artigo) {
     length(nos)
   }
   
-  # Check whether valid text nodes were found
+  # Verifica se foi encontrado algum texto válido
   if (is.na(inicio) || inicio > fim ||
       inicio > length(nos)) {
     return(tibble(
@@ -159,46 +163,47 @@ extrair_autores_referencia <- function(artigo) {
   )
 }
 
+# Extrai as informações de um artigo
+# Extração dos dados de cada artigo
 
-# Extract all information from one publication
 extrair_artigo <- function(artigo) {
   
   detalhes <- artigo |>
     html_element(".transform")
   
-  # Check whether publication details are available
+  # Usa os detalhes do artigo quando estiverem disponíveis
   if (length(detalhes) == 0 ||
       inherits(detalhes, "xml_missing")) {
     detalhes <- artigo
   }
   
-  # Extract authors
+  # Extrai os autores
   dados_autores <- extrair_autores_referencia(artigo)
   
-  # Extract citation metadata
+  # Localiza os dados da referência
   cvuri <- detalhes |>
     html_element(".citacoes, .citado") |>
     html_attr("cvuri")
   
-  # Extract publication year
+  # Extrai o ano de publicação
   ano <- detalhes |>
     html_element(".informacao-artigo[data-tipo-ordenacao='ano']") |>
     html_text2() |>
     normalizar_valor()
   
-  # Extract DOI
+  # Extrai o DOI
   doi <- detalhes |>
     html_element("a.icone-doi") |>
     html_attr("href") |>
     normalizar_valor()
   
-  # Extract ISSN
+  # Extrai o ISSN
   issn <- detalhes |>
     html_element(".ajaxJCR") |>
     html_attr("data-issn") |>
     normalizar_valor()
   
-  # Return all publication fields
+  # Organiza as informações extraídas em uma tabela
   tibble(
     autores = dados_autores$autores,
     titulo = extrair_parametro(cvuri, "titulo"),

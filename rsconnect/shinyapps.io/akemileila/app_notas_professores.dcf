@@ -5,8 +5,6 @@ account: akemileila
 server: shinyapps.io
 hostUrl: https://api.shinyapps.io/v1
 appId: 18392889
-bundleId: 12849678
+bundleId: 12895850
 url: https://akemileila.shinyapps.io/app_notas_professores/
 version: 1
-asMultiple: FALSE
-asStatic: FALSE

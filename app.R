@@ -1,4 +1,4 @@
-#Pacotes
+# Pacotes utilizados
 library(shiny)
 library(bslib)
 library(rvest)
@@ -12,27 +12,27 @@ library(RSQLite)
 
 #####    Carregamento do banco de dados SQL
 
-# Conexão com SQL
+# Conexão com o banco de dados
 con <- dbConnect( SQLite(), "database/classificacao.sqlite")
 
 
-# Nota Geral
+# Base de pontuação geral
 sjr_geral <- read_excel(
   "dados/Tabela_Nota-Geral.xlsx"
 )
 
-# Nota matematica
+# Base de pontuação em Matemática
 sjr_matematica <- read_excel(
   "dados/Mathematics_area.xlsx"
 )
 
-# Separate multiple ISSNs into individual rows
+# Separa os ISSNs para deixar um por linha
 sjr_matematica_issn <- sjr_matematica |>
   tidyr::separate_rows(Issn, sep = ",") |>
   mutate(
     Issn = toupper(gsub("[^[:alnum:]]", "", trimws(Issn)))
   )
-# Save the Mathematics table in SQLite
+# Salva a base de Matemática no banco de dados
 DBI::dbWriteTable(
   con,
   "sjr_matematica_issn",
@@ -41,21 +41,21 @@ DBI::dbWriteTable(
   row.names = FALSE
 )
 
-# Renomeando colunas
+# Padroniza os nomes das colunas de pontuação
 sjr_geral <- sjr_geral |>
   rename(sjr_geral = SJR_final)
 
 sjr_matematica <- sjr_matematica |>
   rename(sjr_matematica = SJR_geral)
 
-#separea Issn duplos nas tabelas
+# Separa os ISSNs da base geral
 sjr_geral_issn <- sjr_geral |>
   tidyr::separate_rows(Issn, sep = ",") |>
   mutate(
     Issn = toupper(gsub("[^[:alnum:]]", "", trimws(Issn)))
   )
 
-#salva tabelas de ISSNs no SQLite
+# Salva a base geral com os ISSNs separados
 DBI::dbWriteTable(
   con,
   "sjr_geral_issn",
@@ -65,7 +65,7 @@ DBI::dbWriteTable(
 )
 
 
-# Se aS tabelaS não existirE, a função "dbExistsTable" cria, senão ele mantem a que já foi carregada
+# Cria as tabelas originais caso ainda não existam
 if (!dbExistsTable(con, "sjr_geral")) {
   dbWriteTable(con,
                "sjr_geral",
@@ -84,15 +84,13 @@ if (!dbExistsTable(con, "sjr_matematica")) {
 }
 
 
-# verifica tabelas existentes
-dbListTables(con)
 
 
-# Carregamento dos arquivos do lattes
+# Carrega as funções de leitura do Currículo Lattes
 source("funcoes_lattes.R")
 source("processar_zip.R")
 
-# Identidade Visual
+# Tema visual do aplicativo
 tema_app <- bs_theme(
   version = 5,
   bootswatch = "flatly",
@@ -107,6 +105,8 @@ tema_app <- bs_theme(
 )
 
 
+
+
 ####### Interface do usuário ####### 
 
 ui_principal <- navbarPage(
@@ -116,7 +116,7 @@ ui_principal <- navbarPage(
   theme = tema_app,
   
   
-  # Diagramação em CSS (arquivo auxliar)
+  # Carrega o arquivo de estilos
   header = tagList(
     tags$link(
       rel = "stylesheet",
@@ -165,7 +165,7 @@ ui_principal <- navbarPage(
     "))
   ),
   
-  ##### PAGINA DE APRESENTAÇÃO #####
+  # Página inicial
   
   tabPanel(
     "Apresentação",
@@ -186,7 +186,7 @@ ui_principal <- navbarPage(
     )
   ),
   
-  #####  CONSULTA #####
+  # Página de consulta
   
   tabPanel( "Consulta",
             value = "consulta",
@@ -197,14 +197,14 @@ ui_principal <- navbarPage(
               
               fluidRow(
                 
-                # Barra lateral com opções
+                # Opções da consulta
                 column(
                   width = 3,
                   div(
                     class = "sidebar-box",
                     h4("Identificação"),
                     
-                    # Receb arquivo .zip com o lattes
+                    # Recebe o arquivo ZIP do Currículo Lattes
                     fileInput(
                       inputId = "arquivo_lattes",
                       label = "Envie seu currículo Lattes compactado",
@@ -216,7 +216,7 @@ ui_principal <- navbarPage(
                     
                     textOutput("status_upload"),
                     
-                    # Help button: instructions and tutorial download are grouped together
+                    # Ajuda para preparar e enviar o currículo
                     actionButton(
                       inputId = "ajuda_arquivo",
                       label = "Ajuda: como enviar meu currículo?",
@@ -224,7 +224,7 @@ ui_principal <- navbarPage(
                     ),
                     
                     hr(),
-                    #acrescimo no tempo de avaliação
+                    # Informações que ampliam o período de avaliação
                     h4("Informações complementares"),
                     checkboxInput(
                       inputId = "licenca_parental",
@@ -254,7 +254,7 @@ ui_principal <- navbarPage(
                     ),
                     
                     
-                    #aplicar
+                    # Botão para iniciar a consulta
                     actionButton(
                       inputId = "consultar",
                       label = "Consultar pontuação",
@@ -265,13 +265,13 @@ ui_principal <- navbarPage(
                 
                 
                 
-                # AREA CENTRAL COM OS RESULTADOS
+                # Resultados da consulta
                 column(
                   width = 9,
                   
                   h4("Resultado da classificação"),
                   
-                  # Cards das notas
+                  # Notas calculadas
                   fluidRow(
                     
                     column(width = 6,
@@ -292,7 +292,7 @@ ui_principal <- navbarPage(
                     )
                   ),
                   
-                  # Card do período de avaliação
+                  # Período considerado e situação do credenciamento
                   div(class = "period-card",
                       h5("Período de avaliação"),
                       div(class = "period-value", textOutput("periodo_resultado", inline = TRUE)),
@@ -302,7 +302,7 @@ ui_principal <- navbarPage(
                   
                   
                   
-                  # Publication summary
+                  # Resumo das publicações
                   div(
                     class = "result-card summary-section",
                     
@@ -365,22 +365,22 @@ ui_principal <- navbarPage(
             )
   ),
   
-  ##### ARTIGOS #####
+  # Página com a relação de artigos
   
   tabPanel( "Artigos",
             value = "artigos",
             
             fluidPage(
               
-              # DESTAQUE DOS QUATRO MELHORES ARTIGOS
+              # Destaque para os quatro artigos com maiores notas
               div(class = "result-card",
                   h4("Artigos em destaque",
                      class = "section-title"),
-                  p("Até quatro artigos com as maiores pontuações na sua avaliação foram:."),
+                  p("Até quatro artigos com as maiores pontuações na sua avaliação foram:"),
                   tableOutput("tabela_top4")),
               br(),
               
-              # LISTA COMPLETA
+              # Relação completa das publicações
               
               div(class = "result-card",
                   h4("Todas as publicações",
@@ -395,12 +395,14 @@ ui_principal <- navbarPage(
   
 )
 
-# Main application container
+# Estrutura principal do aplicativo
 ui <- fluidPage(
   theme = tema_app,
   uiOutput("conteudo")
   
 )
+
+
 
 #### LOGÍCA INTERNA ####
 
@@ -409,17 +411,17 @@ server <- function(input, output, session) {
   # Senha de acesso
   senha_correta <- "Professor2026"
   
-  # Autenticação
+  # Controle de acesso
   autenticado <- reactiveVal(FALSE)
   
-  # Se autenticação TRUE ele entra no app pricipal
+  # Exibe o aplicativo após a autenticação
   output$conteudo <- renderUI({
     if (isTRUE(autenticado())) {
       return(ui_principal)
     }
     
     
-    #Config da tela da senha
+    # Tela de acesso
     fluidPage(
       tags$div(style = " min-height: 90vh;
                display: flex;
@@ -459,7 +461,7 @@ server <- function(input, output, session) {
   
   
   
-  # Reatividade para Senha correta e incorreta
+  # Verifica a senha informada
   observeEvent(input$entrar_sistema, {
     if (identical(input$senha, senha_correta)) {
       autenticado(TRUE)
@@ -471,17 +473,17 @@ server <- function(input, output, session) {
     }
   })
   
-  # Objeto que armazena dados lidos no lattes (reatividade que começa vazio)
+  # Armazena as publicações extraídas do currículo
   dados_publicacoes <- reactiveVal(NULL)
   
-  # Controla o final da consulta (reatividade começa no FALSE)
+  # Indica se a consulta foi concluída
   consulta_realizada <- reactiveVal(FALSE)
   
-  #Reatividade para publicação da nota
+  # Armazena os resultados da avaliação
   resultado_avaliacao <- reactiveVal(NULL)
   
   
-  # NAVEGAÇÃO ENTRE AS ABAS
+  # Navegação entre as abas
   
   observeEvent(input$entrar, {
     updateNavbarPage(
@@ -494,7 +496,7 @@ server <- function(input, output, session) {
   
   
   
-  #INSTRUÇÕES DE UPLOAD
+  # Instruções para envio do currículo
   
   observeEvent(input$ajuda_arquivo, {
     req(autenticado())
@@ -530,7 +532,7 @@ server <- function(input, output, session) {
     )
   })
   
-  # Download the illustrated Lattes tutorial
+  # Disponibiliza o tutorial ilustrado
   output$baixar_tutorial <- downloadHandler(
     
     filename = function() {
@@ -549,26 +551,26 @@ server <- function(input, output, session) {
   
   
   
-  # Processamento do arquivo .zip
+  # Processa o arquivo ZIP enviado
   observeEvent(input$consultar, {
     
-    # Verificações iniciais
+    # Confere o acesso e o arquivo enviado
     req(autenticado())
     req(input$arquivo_lattes)
     
-    # Limpa os resultados anteriores
+    # Limpa os resultados da consulta anterior
     consulta_realizada(FALSE)
     dados_publicacoes(NULL)
     resultado_avaliacao(NULL)
     
     tryCatch({
       
-      # Extrai as publicações do Lattes
+      # Extrai as publicações do Currículo Lattes
       resultado <- processar_zip(
         input$arquivo_lattes$datapath
       )
       
-      # Prepara os dados das publicações
+      # Padroniza os dados extraídos
       artigos_lattes <- resultado |>
         mutate(
           across(
@@ -586,7 +588,7 @@ server <- function(input, output, session) {
       dados_publicacoes(artigos_lattes)
       consulta_realizada(TRUE)
       
-      # Cria a tabela temporária com as publicações do período
+      # Cria uma tabela temporária com os artigos do período
       DBI::dbWriteTable(
         con,
         "artigos_lattes",
@@ -596,7 +598,7 @@ server <- function(input, output, session) {
         row.names = FALSE
       )
       
-      # Consulta as notas gerais e de Matemática
+      # Busca as pontuações nas bases SJR
       resultado_sjr <- DBI::dbGetQuery(
         con,
         "
@@ -643,7 +645,7 @@ server <- function(input, output, session) {
       "
       )
       
-      # Soma as quatro maiores notas válidas
+      # Soma as quatro maiores pontuações válidas
       calcular_soma_top4 <- function(dados, coluna) {
         
         notas <- dados[[coluna]]
@@ -660,7 +662,7 @@ server <- function(input, output, session) {
         sum(head(notas_ordenadas, 4))
       }
       
-      # Calcula as notas gerais e de Matemática
+      # Calcula as pontuações geral e de Matemática
       nota_geral_calculada <- calcular_soma_top4(
         resultado_sjr,
         "sjr_geral"
@@ -671,10 +673,10 @@ server <- function(input, output, session) {
         "sjr_matematica"
       )
       
-      # Verifica se o professor está apto ao credenciamento
+      # Verifica se a pontuação atende ao critério de credenciamento
       credenciamento_apto <- nota_geral_calculada > 1.25
       
-      # Calcula os totais de publicações
+      # Conta as publicações extraídas, avaliadas e localizadas
       total_extraidos <- nrow(artigos_lattes)
       total_periodo <- nrow(resultado_sjr)
       
@@ -686,7 +688,7 @@ server <- function(input, output, session) {
         is.na(resultado_sjr$sjr_geral)
       )
       
-      # Armazena os resultados da avaliação
+      # Guarda os resultados para exibição
       resultado_avaliacao(
         list(
           artigos = resultado_sjr,
@@ -719,7 +721,7 @@ server <- function(input, output, session) {
   
   
   
-  # CALCULO DO PERIODO DE AVALIAÇÃO
+  # Cálculo do período de avaliação
   
   periodo_avaliacao <- reactive({
     
@@ -745,7 +747,7 @@ server <- function(input, output, session) {
     anos
   })
   
-  #Filtro para periodo de avaliação
+  # Seleciona as publicações dentro do período
   publicacoes_periodo <- reactive({
     
     req(consulta_realizada())
@@ -754,10 +756,10 @@ server <- function(input, output, session) {
     
     req(!is.null(artigos))
     
-    # Get the current reference date
+    # Usa a data atual como referência
     data_referencia <- Sys.Date()
     
-    # Calculate the total evaluation period in months
+    # Converte o período de avaliação para meses
     total_meses <- round(periodo_avaliacao() * 12)
     
     intervalo <- lubridate::period(months = -total_meses)
@@ -767,11 +769,11 @@ server <- function(input, output, session) {
       intervalo
     )
     
-    # Extract calendar years
+    # Obtém os anos inicial e final
     ano_referencia <- as.integer(format(data_referencia, "%Y"))
     ano_inicial <- as.integer(format(data_inicial, "%Y"))
     
-    # Filter publications
+    # Mantém as publicações dentro do intervalo de anos
     artigos_filtrados <- artigos %>%
       filter(
         !is.na(ano),
@@ -787,7 +789,7 @@ server <- function(input, output, session) {
   
   
   
-  #APRESENTA RESULTADOS
+  # Exibição dos resultados
   
   output$periodo_resultado <- renderText({
     req(consulta_realizada())
@@ -799,7 +801,7 @@ server <- function(input, output, session) {
   
   
   
-  # NOTA GERAL
+  # Pontuação geral
   output$nota_geral <- renderText({
     
     req(resultado_avaliacao())
@@ -812,7 +814,7 @@ server <- function(input, output, session) {
   })
   
   
-  # nota matematica
+  # Pontuação em Matemática
   output$nota_matematica <- renderText({
     
     req(resultado_avaliacao())
@@ -824,7 +826,7 @@ server <- function(input, output, session) {
     )
   })
   
-  # Publication summary outputs
+  # Quantidade de publicações
   
   output$total_extraidos <- renderText({
     req(resultado_avaliacao())
@@ -851,7 +853,7 @@ server <- function(input, output, session) {
   })
   
   
-  #STATUS DO CREDENDIAMENTO
+  # Situação do credenciamento
   
   output$status_credenciamento <- renderUI({
     
@@ -896,7 +898,7 @@ server <- function(input, output, session) {
   
   
   
-  # STATUS DE UPLOAD
+  # Situação do envio do arquivo
   
   output$status_upload <- renderText({
     if (is.null(input$arquivo_lattes)) {
@@ -911,7 +913,7 @@ server <- function(input, output, session) {
   
   
   
-  #top 4 artigos (melhores notas)
+  # Quatro artigos com maiores pontuações
   
   output$tabela_top4 <- renderTable({
     
@@ -936,9 +938,9 @@ server <- function(input, output, session) {
   
   
   
-  # LISTA COMPLETA DE PUBLICAÇÕES POR ORDEM DECRESCENTE DE NOTAS
+  # Lista de publicações em ordem decrescente de pontuação
   
-  # Display all publications within the evaluation period
+  # Exibe as publicações consideradas na avaliação
   output$tabela_artigos <- renderTable({
     
     req(resultado_avaliacao())
@@ -966,5 +968,5 @@ server <- function(input, output, session) {
   }, striped = TRUE, bordered = FALSE, hover = TRUE)
   
 }
-# Roda o APP
+# Inicia o aplicativo
 shinyApp(ui = ui, server = server)

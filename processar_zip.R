@@ -1,13 +1,15 @@
 
-# Process a ZIP file containing a Lattes HTML curriculum
+# Processa o arquivo ZIP com o Currículo Lattes
+# Leitura e extração do Currículo Lattes
+
 processar_zip <- function(caminho_zip) {
   
-  # Check whether the ZIP file exists
+  # Confere se o arquivo foi encontrado
   if (!file.exists(caminho_zip)) {
     stop("Arquivo ZIP não encontrado.")
   }
   
-  # List files inside the ZIP
+  # Lista os arquivos que estão dentro do ZIP
   conteudo_zip <- unzip(
     caminho_zip,
     list = TRUE
@@ -15,24 +17,24 @@ processar_zip <- function(caminho_zip) {
   
   nomes <- conteudo_zip$Name
   
-  # Find HTML files
+  # Localiza o arquivo HTML do currículo
   arquivos_html <- nomes[
     grepl("\\.html?$", nomes, ignore.case = TRUE)
   ]
   
-  # Require exactly one HTML file
+  # O ZIP precisa conter apenas um arquivo HTML
   if (length(arquivos_html) != 1) {
     stop("O ZIP deve conter exatamente um arquivo HTML.")
   }
   
-  # Check for unsafe file paths
+  # Verifica se o caminho do arquivo é válido
   caminhos <- gsub("\\\\", "/", arquivos_html)
   
   if (grepl("(^/|^[A-Za-z]:|(^|/)\\.\\.(/|$))", caminhos)) {
     stop("O ZIP contém um caminho de arquivo inválido.")
   }
   
-  # Limit the uncompressed HTML file size to 50 MB
+  # Limita o tamanho do arquivo HTML a 50 MB
   tamanho <- conteudo_zip$Length[
     match(arquivos_html, nomes)
   ]
@@ -41,17 +43,17 @@ processar_zip <- function(caminho_zip) {
     stop("O arquivo HTML excede o limite de 50 MB.")
   }
   
-  # Create a temporary directory
+  # Cria uma pasta temporária para a extração
   pasta_temp <- tempfile()
   dir.create(pasta_temp)
   
-  # Remove temporary files when processing ends
+  # Apaga a pasta temporária ao terminar o processamento
   on.exit(
     unlink(pasta_temp, recursive = TRUE),
     add = TRUE
   )
   
-  # Extract the HTML file
+  # Extrai o arquivo HTML
   unzip(
     caminho_zip,
     files = arquivos_html,
@@ -63,13 +65,13 @@ processar_zip <- function(caminho_zip) {
     arquivos_html
   )
   
-  # Read the HTML file
+  # Lê o conteúdo do HTML
   pagina <- read_html(
     caminho_html,
     encoding = "Windows-1252"
   )
   
-  # Handle browser source-view HTML files
+  # Trata arquivos salvos a partir da visualização do código-fonte
   linhas <- pagina |>
     html_elements(".line-content") |>
     html_text()
@@ -79,7 +81,7 @@ processar_zip <- function(caminho_zip) {
     pagina <- read_html(codigo_html)
   }
   
-  # Identify publications
+  # Localiza as publicações no currículo
   artigos <- pagina |>
     html_elements(".artigo-completo")
   
@@ -87,7 +89,7 @@ processar_zip <- function(caminho_zip) {
     stop("Nenhuma publicação foi identificada no HTML.")
   }
   
-  # Extract publication information
+  # Extrai os dados de cada publicação
   lista_artigos <- lapply(
     artigos,
     extrair_artigo
@@ -95,7 +97,7 @@ processar_zip <- function(caminho_zip) {
   
   dados_artigos <- bind_rows(lista_artigos)
   
-  # Standardize data types and DOI
+  # Padroniza os tipos de dados e o DOI
   dados_artigos <- dados_artigos |>
     mutate(
       volume = as.numeric(volume),
